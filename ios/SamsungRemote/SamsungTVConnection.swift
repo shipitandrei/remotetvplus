@@ -9,7 +9,7 @@ struct SamsungTV: Identifiable, Hashable {
 }
 
 @MainActor
-final class RemoteStore: ObservableObject {
+final class RemoteStore: NSObject, ObservableObject {
     enum State: Equatable { case idle, searching, connecting, waitingForApproval, connected, disconnected, failed(String) }
 
     @Published private(set) var state: State = .idle
@@ -18,7 +18,11 @@ final class RemoteStore: ObservableObject {
 
     private let browser = NWBrowser(for: .bonjour(type: "_samsungmsf._tcp", domain: nil), using: .tcp)
     private var socket: URLSessionWebSocketTask?
-    private var session = URLSession(configuration: .default)
+    private lazy var session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+
+    override init() {
+        super.init()
+    }
 
     func search() {
         state = .searching
@@ -39,15 +43,15 @@ final class RemoteStore: ObservableObject {
         selectedTelevision = television
         state = .connecting
         var components = URLComponents()
-        components.scheme = "ws"
+        components.scheme = "wss"
         components.host = television.host
-        components.port = 8001
+        components.port = 8002
         components.path = "/api/v2/channels/samsung.remote.control"
         components.queryItems = [URLQueryItem(name: "name", value: Data("Samsung Remote".utf8).base64EncodedString())]
         guard let url = components.url else { state = .failed("Invalid TV address"); return }
         socket = session.webSocketTask(with: url)
         socket?.resume()
-        state = .connected
+        state = .waitingForApproval
         receive()
     }
 
@@ -86,5 +90,24 @@ final class RemoteStore: ObservableObject {
     private static func television(from result: NWBrowser.Result) -> SamsungTV? {
         guard case let .service(name, _, _, _) = result.endpoint else { return nil }
         return SamsungTV(id: name, name: name, host: name)
+    }
+}
+
+extension RemoteStore: URLSessionWebSocketDelegate, URLSessionDelegate {
+    nonisolated func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {
+        Task { @MainActor in self.state = .connected }
+    }
+
+    nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard error != nil else { return }
+        Task { @MainActor in self.state = .disconnected }
+    }
+
+    nonisolated func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        if let trust = challenge.protectionSpace.serverTrust {
+            completionHandler(.useCredential, URLCredential(trust: trust))
+        } else {
+            completionHandler(.performDefaultHandling, nil)
+        }
     }
 }

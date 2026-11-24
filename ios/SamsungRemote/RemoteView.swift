@@ -1,0 +1,95 @@
+import SwiftUI
+
+struct RemoteView: View {
+    @ObservedObject var remote: RemoteStore
+    @State private var trayOpen = false
+    @State private var touchStart: CGPoint?
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.black.ignoresSafeArea()
+            VStack(spacing: 18) {
+                header
+                touchpad
+                primaryControls
+            }
+            .padding(.horizontal, 22)
+            .padding(.vertical, 18)
+            .safeAreaPadding(.top)
+            .safeAreaPadding(.bottom)
+            if trayOpen { secondaryTray }
+        }
+        .sheet(isPresented: Binding(get: { remote.selectedTelevision == nil }, set: { _ in })) {
+            TVPicker(remote: remote)
+        }
+        .task { remote.search() }
+    }
+
+    private var header: some View {
+        HStack(spacing: 14) {
+            Button { remote.send(.mute) } label: { Image(systemName: "speaker.slash").remoteCircle() }
+            Button { remote.search() } label: { HStack { Text(remote.selectedTelevision?.name ?? "Choose a TV"); Image(systemName: "chevron.right") }.remotePill() }
+            Button { remote.send(.power) } label: { Image(systemName: "power").remoteCircle() }
+        }
+    }
+
+    private var touchpad: some View {
+        RoundedRectangle(cornerRadius: 30)
+            .fill(Color(red: 0.11, green: 0.11, blue: 0.12))
+            .overlay(Text("SWIPE OR TAP").font(.caption2).tracking(1).foregroundStyle(.secondary))
+            .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+                if touchStart == nil { touchStart = value.startLocation }
+            }.onEnded { value in
+                let start = touchStart ?? value.startLocation
+                let dx = value.location.x - start.x
+                let dy = value.location.y - start.y
+                if max(abs(dx), abs(dy)) < 18 {
+                    let width = max(value.startLocation.x, 1)
+                    let x = value.location.x / width
+                    let action: RemoteCommand = x < .18 ? .left : x > .82 ? .right : .select
+                    remote.send(action)
+                } else { remote.send(abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)) }
+                touchStart = nil
+            })
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityLabel("TV touchpad")
+            .accessibilityHint("Swipe to navigate or tap to select")
+    }
+
+    private var primaryControls: some View {
+        HStack {
+            Button { remote.send(.back) } label: { Image(systemName: "chevron.left").remoteCircle(size: 84) }
+            Button { remote.send(.playPause) } label: { Image(systemName: "playpause.fill").remoteCircle(size: 128, primary: true) }
+            Button { remote.send(.tv) } label: { Image(systemName: "tv").remoteCircle(size: 84) }
+        }
+    }
+
+    private var secondaryTray: some View {
+        VStack(spacing: 12) {
+            Capsule().fill(.secondary).frame(width: 38, height: 4).contentShape(Rectangle()).onTapGesture { trayOpen = false }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3)) {
+                action("line.3.horizontal", .menu); action("backward.fill", .rewind); action("forward.fill", .fastForward)
+                action("minus", .volumeDown); action("rectangle.on.rectangle", .input); action("plus", .volumeUp)
+            }
+        }
+        .padding(14)
+        .background(.ultraThinMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 28))
+        .padding(.horizontal, 14)
+        .transition(.move(edge: .bottom))
+    }
+
+    private func action(_ icon: String, _ command: RemoteCommand) -> some View { Button { remote.send(command) } label: { Image(systemName: icon).frame(minWidth: 44, minHeight: 44) } }
+}
+
+private struct TVPicker: View {
+    @ObservedObject var remote: RemoteStore
+    var body: some View {
+        NavigationStack { List(remote.televisions) { tv in Button(tv.name) { remote.connect(to: tv) } }.navigationTitle("Choose a TV") }
+    }
+}
+
+private extension View {
+    func remoteCircle(size: CGFloat = 64, primary: Bool = false) -> some View { frame(width: size, height: size).background(primary ? Color(.darkGray) : Color(.black.opacity(0.35))).clipShape(Circle()) }
+    func remotePill() -> some View { padding(.horizontal, 22).frame(height: 64).background(Color(.darkGray).opacity(0.45)).clipShape(Capsule()) }
+}

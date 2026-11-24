@@ -39,15 +39,15 @@ final class RemoteStore: ObservableObject {
         selectedTelevision = television
         state = .connecting
         var components = URLComponents()
-        components.scheme = "wss"
+        components.scheme = "ws"
         components.host = television.host
-        components.port = 8002
+        components.port = 8001
         components.path = "/api/v2/channels/samsung.remote.control"
         components.queryItems = [URLQueryItem(name: "name", value: Data("Samsung Remote".utf8).base64EncodedString())]
         guard let url = components.url else { state = .failed("Invalid TV address"); return }
         socket = session.webSocketTask(with: url)
         socket?.resume()
-        state = .waitingForApproval
+        state = .connected
         receive()
     }
 

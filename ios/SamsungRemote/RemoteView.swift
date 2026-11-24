@@ -1,9 +1,15 @@
 import SwiftUI
+import UIKit
 
 struct RemoteView: View {
     @ObservedObject var remote: RemoteStore
     @State private var trayOpen = false
     @State private var touchStart: CGPoint?
+
+    private func press(_ command: RemoteCommand) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        remote.send(command)
+    }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -27,9 +33,9 @@ struct RemoteView: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            Button { remote.send(.mute) } label: { Image(systemName: "speaker.slash").remoteCircle() }
+            Button { press(.mute) } label: { Image(systemName: "speaker.slash").remoteCircle() }
             Button { remote.search() } label: { HStack { Text(remote.selectedTelevision?.name ?? "Choose a TV"); Image(systemName: "chevron.right") }.remotePill() }
-            Button { remote.send(.power) } label: { Image(systemName: "power").remoteCircle() }
+            Button { press(.power) } label: { Image(systemName: "power").remoteCircle() }
         }
     }
 
@@ -47,8 +53,8 @@ struct RemoteView: View {
                     let width = max(value.startLocation.x, 1)
                     let x = value.location.x / width
                     let action: RemoteCommand = x < 0.18 ? .left : x > 0.82 ? .right : .select
-                    remote.send(action)
-                } else { remote.send(abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)) }
+                    press(action)
+                } else { press(abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)) }
                 touchStart = nil
             })
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -58,9 +64,9 @@ struct RemoteView: View {
 
     private var primaryControls: some View {
         HStack {
-            Button { remote.send(.back) } label: { Image(systemName: "chevron.left").remoteCircle(size: 84) }
-            Button { remote.send(.playPause) } label: { Image(systemName: "playpause.fill").remoteCircle(size: 128, primary: true) }
-            Button { remote.send(.tv) } label: { Image(systemName: "tv").remoteCircle(size: 84) }
+            Button { press(.back) } label: { Image(systemName: "chevron.left").remoteCircle(size: 84) }
+            Button { press(.playPause) } label: { Image(systemName: "playpause.fill").remoteCircle(size: 128, primary: true) }
+            Button { press(.tv) } label: { Image(systemName: "tv").remoteCircle(size: 84) }
         }
     }
 
@@ -79,7 +85,7 @@ struct RemoteView: View {
         .transition(.move(edge: .bottom))
     }
 
-    private func action(_ icon: String, _ command: RemoteCommand) -> some View { Button { remote.send(command) } label: { Image(systemName: icon).frame(minWidth: 44, minHeight: 44) } }
+    private func action(_ icon: String, _ command: RemoteCommand) -> some View { Button { press(command) } label: { Image(systemName: icon).frame(minWidth: 44, minHeight: 44) } }
 }
 
 private struct TVPicker: View {

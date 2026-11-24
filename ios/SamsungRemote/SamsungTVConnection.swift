@@ -1,6 +1,7 @@
 import Foundation
 import Network
 import Combine
+import Darwin
 
 private extension NSLock {
     func withLock<T>(_ body: () -> T) -> T { lock(); defer { unlock() }; return body() }
@@ -132,7 +133,7 @@ final class RemoteStore: NSObject, ObservableObject {
 }
 
 private enum TVDiscovery {
-    static func find(timeout: TimeInterval = 3) async -> [SamsungTV] {
+    static func find(timeout: TimeInterval = 5) async -> [SamsungTV] {
         async let bonjour = bonjourHosts(timeout: timeout)
         async let ssdp = ssdpHosts(timeout: timeout)
         let hosts = Set(await bonjour + ssdp)
@@ -168,24 +169,44 @@ private enum TVDiscovery {
     }
 
     private static func ssdpHosts(timeout: TimeInterval) async -> [String] {
-        let socket = NWConnection(host: "239.255.255.250", port: 1900, using: .udp)
+        let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        guard fd >= 0 else { return [] }
+        defer { Darwin.close(fd) }
+        var reuse: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
         let message = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: urn:samsung.com:device:RemoteControlReceiver:1\r\n\r\n"
-        return await withCheckedContinuation { continuation in
-            var hosts = Set<String>()
-            socket.stateUpdateHandler = { state in
-                if case .ready = state {
-                    socket.send(content: message.data(using: .utf8), completion: .contentProcessed { _ in })
-                    func receive() {
-                        socket.receiveMessage { data, _, _, _ in
-                            if let data, let text = String(data: data, encoding: .utf8), let location = text.split(separator: "\r\n").first(where: { $0.lowercased().hasPrefix("location:") }), let url = URL(string: location.dropFirst(9).trimmingCharacters(in: .whitespaces)), let host = url.host { hosts.insert(host); receive() }
-                        }
-                    }
-                    receive()
-                }
-            }
-            socket.start(queue: .global())
-            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { socket.cancel(); continuation.resume(returning: Array(hosts)) }
+        var target = sockaddr_in.ipv4("239.255.255.250", port: 1900)
+        _ = withUnsafePointer(to: &target) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(fd, message, message.utf8.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
         }
+        var hosts = Set<String>()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        let deadline = Date().addingTimeInterval(timeout)
+        while deadline.timeIntervalSinceNow > 0 {
+            var pollDescriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+            guard poll(&pollDescriptor, 1, max(1, Int32(deadline.timeIntervalSinceNow * 1000))) > 0 else { break }
+            var sender = sockaddr_in()
+            var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+            let count = withUnsafeMutablePointer(to: &sender) { pointer in
+                pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { recvfrom(fd, &buffer, buffer.count, 0, $0, &length) }
+            }
+            guard count > 0 else { continue }
+            let response = String(decoding: buffer.prefix(count), as: UTF8.self)
+            if let location = response.split(separator: "\r\n").first(where: { $0.lowercased().hasPrefix("location:") }), let url = URL(string: location.dropFirst(9).trimmingCharacters(in: .whitespaces)), let host = url.host { hosts.insert(host) }
+            else { hosts.insert(String(cString: inet_ntoa(sender.sin_addr))) }
+        }
+        return Array(hosts)
+    }
+}
+
+private extension sockaddr_in {
+    static func ipv4(_ address: String, port: UInt16) -> sockaddr_in {
+        var value = sockaddr_in()
+        value.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        value.sin_family = sa_family_t(AF_INET)
+        value.sin_port = port.bigEndian
+        value.sin_addr.s_addr = inet_addr(address)
+        return value
     }
 }
 

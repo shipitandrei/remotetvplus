@@ -140,33 +140,58 @@ private struct KeyboardInputView: View {
     @State private var text = ""
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 12) {
             HStack {
-                Button("Cancel") { remote.endTextInput(); dismiss() }
+                Button { remote.endTextInput(); dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(.glass)
+                .accessibilityLabel("Close keyboard")
                 Spacer()
-                Text("Keyboard").font(.headline)
+                Text("Keyboard")
+                    .font(.headline)
                 Spacer()
                 Button("Done") { remote.endTextInput(); dismiss() }
+                    .buttonStyle(.glass)
             }
-            TextField("Type on your TV", text: $text)
-                .textFieldStyle(.roundedBorder)
-                .focused($isFocused)
-                .submitLabel(.return)
-                .onChange(of: text) { _, updatedText in remote.sendText(updatedText) }
-                .onSubmit(commit)
-            HStack {
-                Button("Clear") { text = "" }.disabled(text.isEmpty)
-                Spacer()
-                if remote.state != .connected {
-                    Text("Not connected")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+
+            HStack(spacing: 8) {
+                Image(systemName: "character.cursor.ibeam")
+                    .foregroundStyle(.secondary)
+                TextField("Type on your TV", text: $text)
+                    .focused($isFocused)
+                    .submitLabel(.return)
+                    .onChange(of: text) { _, updatedText in remote.sendText(updatedText) }
+                    .onSubmit(commit)
+                if !text.isEmpty {
+                    Button { text = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear text")
                 }
             }
-            Spacer(minLength: 0)
+            .padding(.horizontal, 14)
+            .frame(height: 48)
+            .glassEffect(.regular.interactive(), in: Capsule())
+
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(remote.state == .connected ? Color.green : Color.orange)
+                    .frame(width: 7, height: 7)
+                Text(remote.state == .connected ? "Live input" : "Not connected")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("Return to submit")
+                    .font(.footnote)
+                    .foregroundStyle(.tertiary)
+            }
         }
-        .padding(12)
-        .presentationBackground(.black)
+        .padding(16)
+        .presentationBackground(.black.opacity(0.82))
         .onAppear { isFocused = true }
     }
 

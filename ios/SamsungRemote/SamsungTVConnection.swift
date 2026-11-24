@@ -100,7 +100,7 @@ final class RemoteStore: NSObject, ObservableObject {
     func end(_ command: RemoteCommand) { send(command, action: "Release") }
 
     func sendText(_ text: String) {
-        guard state == .connected, socket?.state == .running, !text.isEmpty else { return }
+        guard state == .connected, socket?.state == .running else { return }
         let encoded = Data(text.utf8).base64EncodedString()
         let message: [String: Any] = [
             "method": "ms.remote.control",

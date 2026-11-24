@@ -139,11 +139,12 @@ private struct KeyboardInputView: View {
                 TextField("Enter text", text: $text)
                     .textFieldStyle(.roundedBorder)
                     .focused($isFocused)
-                    .submitLabel(.send)
-                    .onSubmit(send)
-                Button("Send") { send() }
+                    .submitLabel(.return)
+                    .onChange(of: text) { _, updatedText in remote.sendText(updatedText) }
+                    .onSubmit(commit)
+                Button("Enter") { commit() }
                     .buttonStyle(.borderedProminent)
-                    .disabled(text.isEmpty || remote.state != .connected)
+                    .disabled(remote.state != .connected)
                 if remote.state != .connected {
                     Label("Connect to a TV to send text.", systemImage: "wifi.exclamationmark")
                         .font(.footnote)
@@ -166,9 +167,10 @@ private struct KeyboardInputView: View {
         .onAppear { isFocused = true }
     }
 
-    private func send() {
-        remote.sendText(text)
-        text = ""
+    private func commit() {
+        remote.send(.select)
+        remote.endTextInput()
+        dismiss()
     }
 }
 

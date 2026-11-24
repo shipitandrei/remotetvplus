@@ -8,22 +8,22 @@ struct RemoteView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let width = proxy.size.width
+            let scale = min(proxy.size.width / 591, proxy.size.height / 1280)
             ZStack {
                 Color.black.ignoresSafeArea()
                 VStack(spacing: 0) {
-                    header(width: width)
-                        .padding(.top, proxy.safeAreaInsets.top + width * 0.085)
-                    touchpad(width: width)
-                        .padding(.top, width * 0.085)
-                        .frame(maxHeight: .infinity)
-                    bottomControls(width: width)
-                        .padding(.top, width * 0.105)
-                        .padding(.bottom, proxy.safeAreaInsets.bottom + width * 0.075)
+                    Spacer().frame(height: 97 * scale)
+                    header(scale: scale)
+                    Spacer().frame(height: 50 * scale)
+                    touchpad(scale: scale)
+                    Spacer().frame(height: 70 * scale)
+                    bottomControls(scale: scale)
+                    Spacer().frame(height: 73 * scale)
                 }
-                .padding(.horizontal, width * 0.043)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
+        .statusBarHidden(true)
         .sheet(isPresented: Binding(get: { remote.selectedTelevision == nil }, set: { _ in })) {
             TVPicker(remote: remote)
         }
@@ -35,24 +35,24 @@ struct RemoteView: View {
         .task { remote.search() }
     }
 
-    private func header(width: CGFloat) -> some View {
-        HStack(spacing: width * 0.042) {
-            Button { press(.mute) } label: { Image(systemName: "speaker.slash.fill").font(.system(size: width * 0.052)).frame(width: width * 0.15, height: width * 0.15).glassCircle() }.buttonStyle(.plain)
+    private func header(scale: CGFloat) -> some View {
+        HStack(spacing: 25 * scale) {
+            Button { press(.mute) } label: { Image(systemName: "speaker.slash.fill").font(.system(size: 32 * scale)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain)
             Button { remote.search() } label: {
-                HStack(spacing: width * 0.018) { Text(remote.selectedTelevision?.name ?? "Choose a TV").font(.system(size: width * 0.047, weight: .semibold)); Image(systemName: "chevron.right").font(.system(size: width * 0.042)) }
-                    .frame(width: width * 0.53, height: width * 0.15).glassCapsule()
+                    HStack(spacing: 10 * scale) { Text(remote.selectedTelevision?.name ?? "Choose a TV").font(.system(size: 28 * scale, weight: .semibold)); Image(systemName: "chevron.right").font(.system(size: 25 * scale)) }
+                    .frame(width: 313 * scale, height: 87 * scale).glassCapsule()
             }.buttonStyle(.plain)
-            Button { press(.power) } label: { Image(systemName: "power").font(.system(size: width * 0.055)).frame(width: width * 0.15, height: width * 0.15).glassCircle() }.buttonStyle(.plain)
+            Button { press(.power) } label: { Image(systemName: "power").font(.system(size: 34 * scale)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain)
         }
         .foregroundStyle(.secondary)
     }
 
-    private func touchpad(width: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: width * 0.12, style: .continuous)
+    private func touchpad(scale: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: 73 * scale, style: .continuous)
             .fill(Color(red: 0.105, green: 0.105, blue: 0.115))
             .overlay {
                 if remote.state == .searching {
-                    VStack(spacing: width * 0.025) { ProgressView().tint(.gray).scaleEffect(1.25); Text("SEARCHING...").font(.system(size: width * 0.037, weight: .semibold)).foregroundStyle(.secondary) }
+                    VStack(spacing: 20 * scale) { ProgressView().tint(.gray).scaleEffect(1.25); Text("SEARCHING...").font(.system(size: 25 * scale, weight: .semibold)).foregroundStyle(.secondary) }
                 }
             }
             .gesture(DragGesture(minimumDistance: 0).onChanged { value in if touchStart == nil { touchStart = value.startLocation } }.onEnded { value in
@@ -60,25 +60,25 @@ struct RemoteView: View {
                 let dx = value.location.x - start.x
                 let dy = value.location.y - start.y
                 if max(abs(dx), abs(dy)) < 18 {
-                    let x = value.location.x / max(width - width * 0.086, 1)
-                    let y = value.location.y / max((width - width * 0.086) * 1.23, 1)
+                    let x = value.location.x / max(539 * scale, 1)
+                    let y = value.location.y / max(728 * scale, 1)
                     press(y < 0.18 ? .up : y > 0.82 ? .down : x < 0.18 ? .left : x > 0.82 ? .right : .select)
                 } else { press(abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)) }
                 touchStart = nil
             })
             .accessibilityLabel("TV touchpad")
             .accessibilityHint("Swipe to navigate or tap to select")
-            .frame(maxWidth: .infinity)
+            .frame(width: 539 * scale, height: 728 * scale)
     }
 
-    private func bottomControls(width: CGFloat) -> some View {
-        HStack(alignment: .center) {
-            Button { press(.playPause) } label: { Image(systemName: "playpause.fill").font(.system(size: width * 0.062)).frame(width: width * 0.225, height: width * 0.225).glassCircle() }.buttonStyle(.plain)
+    private func bottomControls(scale: CGFloat) -> some View {
+        HStack(alignment: .center, spacing: 51 * scale) {
+            Button { press(.playPause) } label: { Image(systemName: "playpause.fill").font(.system(size: 36 * scale)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain)
             ZStack {
-                Button { press(.back) } label: { Image(systemName: "chevron.left").font(.system(size: width * 0.085)).frame(width: width * 0.294, height: width * 0.294).glassCircle() }.buttonStyle(.plain)
-                Button("Tray") { trayOpen = true }.font(.system(size: width * 0.032, weight: .semibold)).buttonStyle(.plain).padding(.horizontal, width * 0.035).padding(.vertical, width * 0.018).glassCapsule().offset(y: -width * 0.17).accessibilityHint("Show more remote controls")
+                Button { press(.back) } label: { Image(systemName: "chevron.left").font(.system(size: 52 * scale)).frame(width: 174 * scale, height: 174 * scale).glassCircle() }.buttonStyle(.plain)
+                Button("Tray") { trayOpen = true }.font(.system(size: 18 * scale, weight: .semibold)).buttonStyle(.plain).padding(.horizontal, 20 * scale).padding(.vertical, 10 * scale).glassCapsule().offset(y: -92 * scale).accessibilityHint("Show more remote controls")
             }
-            Button { press(.tv) } label: { Image(systemName: "tv").font(.system(size: width * 0.062)).frame(width: width * 0.225, height: width * 0.225).glassCircle() }.buttonStyle(.plain)
+            Button { press(.tv) } label: { Image(systemName: "tv").font(.system(size: 36 * scale)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain)
         }
         .frame(maxWidth: .infinity)
         .foregroundStyle(.secondary)

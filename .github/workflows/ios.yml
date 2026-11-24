@@ -32,7 +32,7 @@ jobs:
             AD_HOC_CODE_SIGNING_ALLOWED=NO
           mkdir -p build/ipa/Payload
           cp -R build/SamsungRemote.xcarchive/Products/Applications/SamsungRemote.app build/ipa/Payload/
-          ditto -c -k --sequesterRsrc --keepParent build/ipa build/SamsungRemote.ipa
+          (cd build/ipa && zip -qry ../SamsungRemote.ipa Payload)
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:

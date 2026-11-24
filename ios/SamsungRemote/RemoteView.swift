@@ -41,7 +41,7 @@ struct RemoteView: View {
         }
         .sheet(isPresented: $keyboardOpen) {
             KeyboardInputView(remote: remote)
-                .presentationDetents([.height(250)])
+                .presentationDetents([.height(160)])
                 .presentationDragIndicator(.visible)
         }
         .task { remote.search() }
@@ -140,7 +140,7 @@ private struct KeyboardInputView: View {
     @State private var text = ""
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 8) {
             HStack {
                 Button("Cancel") { remote.endTextInput(); dismiss() }
                 Spacer()
@@ -148,21 +148,12 @@ private struct KeyboardInputView: View {
                 Spacer()
                 Button("Done") { remote.endTextInput(); dismiss() }
             }
-            HStack(spacing: 10) {
-                TextField("Type on your TV", text: $text)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($isFocused)
-                    .submitLabel(.return)
-                    .onChange(of: text) { _, updatedText in remote.sendText(updatedText) }
-                    .onSubmit(commit)
-                Button { commit() } label: {
-                    Image(systemName: "return")
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.glassProminent)
-                .disabled(remote.state != .connected)
-                .accessibilityLabel("Enter")
-            }
+            TextField("Type on your TV", text: $text)
+                .textFieldStyle(.roundedBorder)
+                .focused($isFocused)
+                .submitLabel(.return)
+                .onChange(of: text) { _, updatedText in remote.sendText(updatedText) }
+                .onSubmit(commit)
             HStack {
                 Button("Clear") { text = "" }.disabled(text.isEmpty)
                 Spacer()
@@ -174,7 +165,7 @@ private struct KeyboardInputView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(20)
+        .padding(12)
         .presentationBackground(.black)
         .onAppear { isFocused = true }
     }

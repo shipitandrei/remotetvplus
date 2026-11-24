@@ -8,8 +8,12 @@
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>1.0</string>
+	<key>CFBundleDisplayName</key><string>RemoteTV+</string>
+	<key>CFBundleShortVersionString</key><string>1.0.0</string>
 	<key>CFBundleVersion</key><string>1</string>
+	<key>NSHumanReadableCopyright</key><string>© 2026 shipitandrei</string>
+	<key>CFBundleURLTypes</key>
+	<array><dict><key>CFBundleURLName</key><string>RemoteTV+</string><key>CFBundleURLSchemes</key><array><string>remotetvplus</string></array></dict></array>
 	<key>LSRequiresIPhoneOS</key><true/>
 	<key>NSLocalNetworkUsageDescription</key><string>Find Samsung TVs on your local network.</string>
 	<key>NSBonjourServices</key>

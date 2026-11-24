@@ -3,14 +3,14 @@
   <BuildAction parallelizeBuildables = "YES" buildImplicitDependencies = "YES">
     <BuildActionEntries>
       <BuildActionEntry buildForTesting = "YES" buildForRunning = "YES" buildForProfiling = "YES" buildForArchiving = "YES" buildForAnalyzing = "YES">
-        <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "AA0000000000000000000010" BuildableName = "SamsungRemote.app" BlueprintName = "SamsungRemote" ReferencedContainer = "container:SamsungRemote.xcodeproj"/>
+        <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "AA0000000000000000000010" BuildableName = "RemoteTVPlus.app" BlueprintName = "RemoteTVPlus" ReferencedContainer = "container:SamsungRemote.xcodeproj"/>
       </BuildActionEntry>
     </BuildActionEntries>
   </BuildAction>
   <TestAction buildConfiguration = "Debug" shouldUseLaunchSchemeArgsEnv = "YES"/>
   <LaunchAction buildConfiguration = "Debug" launchStyle = "0" useCustomWorkingDirectory = "NO" ignoresPersistentStateOnLaunch = "NO" debugDocumentVersioning = "YES" debugServiceExtension = "internal" allowLocationSimulation = "YES">
     <BuildableProductRunnable runnableDebuggingMode = "0">
-      <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "AA0000000000000000000010" BuildableName = "SamsungRemote.app" BlueprintName = "SamsungRemote" ReferencedContainer = "container:SamsungRemote.xcodeproj"/>
+      <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "AA0000000000000000000010" BuildableName = "RemoteTVPlus.app" BlueprintName = "RemoteTVPlus" ReferencedContainer = "container:SamsungRemote.xcodeproj"/>
     </BuildableProductRunnable>
   </LaunchAction>
   <ProfileAction buildConfiguration = "Release" shouldUseLaunchSchemeArgsEnv = "YES" savedToolIdentifier = "" useCustomWorkingDirectory = "NO" debugDocumentVersioning = "YES"/>

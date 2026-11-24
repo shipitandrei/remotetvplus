@@ -21,20 +21,20 @@ jobs:
             build
       - name: Archive unsigned app
         run: |
-          rm -rf build/SamsungRemote.xcarchive build/ipa
+          rm -rf build/RemoteTVPlus.xcarchive build/ipa
           xcodebuild archive \
             -project ios/SamsungRemote.xcodeproj \
             -scheme SamsungRemote \
             -sdk iphoneos \
-            -archivePath build/SamsungRemote.xcarchive \
+            -archivePath build/RemoteTVPlus.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             AD_HOC_CODE_SIGNING_ALLOWED=NO
           mkdir -p build/ipa/Payload
-          cp -R build/SamsungRemote.xcarchive/Products/Applications/SamsungRemote.app build/ipa/Payload/
-          (cd build/ipa && zip -qry ../SamsungRemote.ipa Payload)
+          cp -R build/RemoteTVPlus.xcarchive/Products/Applications/RemoteTVPlus.app build/ipa/Payload/
+          (cd build/ipa && zip -qry ../RemoteTVPlus.ipa Payload)
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
-          name: SamsungRemote-unsigned-ipa
-          path: build/SamsungRemote.ipa
+          name: RemoteTVPlus-unsigned-ipa
+          path: build/RemoteTVPlus.ipa

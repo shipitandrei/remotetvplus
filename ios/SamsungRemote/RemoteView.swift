@@ -41,7 +41,7 @@ struct RemoteView: View {
         }
         .sheet(isPresented: $keyboardOpen) {
             KeyboardInputView(remote: remote)
-                .presentationDetents([.height(160)])
+                .presentationDetents([.height(130)])
                 .presentationDragIndicator(.visible)
         }
         .task { remote.search() }
@@ -140,7 +140,7 @@ private struct KeyboardInputView: View {
     @State private var text = ""
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 8) {
             HStack {
                 Button { remote.endTextInput(); dismiss() } label: {
                     Image(systemName: "xmark")
@@ -177,20 +177,8 @@ private struct KeyboardInputView: View {
             .frame(height: 48)
             .glassEffect(.regular.interactive(), in: Capsule())
 
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(remote.state == .connected ? Color.green : Color.orange)
-                    .frame(width: 7, height: 7)
-                Text(remote.state == .connected ? "Live input" : "Not connected")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text("Return to submit")
-                    .font(.footnote)
-                    .foregroundStyle(.tertiary)
-            }
         }
-        .padding(16)
+        .padding(12)
         .presentationBackground(.black.opacity(0.82))
         .onAppear { isFocused = true }
     }
@@ -272,11 +260,16 @@ private struct DeveloperCreditView: View {
                 .foregroundStyle(.secondary)
             Text("Samsung Remote")
                 .font(.title2.weight(.semibold))
-            Text("A focused remote for Samsung TVs, made by shipitandrei.")
+            Text("Made by shipitandrei")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
-            Text("Built with SwiftUI and the Samsung TV remote protocol.")
+            Text("My first Swift project 😉")
                 .font(.footnote)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.tertiary)
+            Spacer()
+            Text("Better check up, check up on the tele tonight")
+                .font(.footnote.italic())
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.tertiary)
         }

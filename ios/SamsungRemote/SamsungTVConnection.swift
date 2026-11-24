@@ -19,7 +19,10 @@ final class RemoteStore: NSObject, ObservableObject {
 
     @Published private(set) var state: State = .idle
     @Published private(set) var televisions: [SamsungTV] = []
+    @Published private(set) var lastDiscoveryCount = 0
+    @Published private(set) var lastDiscoveryDate: Date?
     @Published var selectedTelevision: SamsungTV?
+    @Published private(set) var savedTelevision: SamsungTV?
 
     private var socket: URLSessionWebSocketTask?
     private lazy var session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
@@ -30,6 +33,9 @@ final class RemoteStore: NSObject, ObservableObject {
 
     override init() {
         super.init()
+        if let host = UserDefaults.standard.string(forKey: "samsung.lastHost") {
+            savedTelevision = SamsungTV(id: host, name: UserDefaults.standard.string(forKey: "samsung.lastName") ?? "Samsung TV", host: host)
+        }
     }
 
     func search() {
@@ -39,8 +45,29 @@ final class RemoteStore: NSObject, ObservableObject {
         Task { @MainActor in
             let found = await TVDiscovery.find()
             televisions = found
+            lastDiscoveryCount = found.count
+            lastDiscoveryDate = Date()
             state = .idle
         }
+    }
+
+    func forget(_ television: SamsungTV?) {
+        let television = television ?? savedTelevision
+        if let television { UserDefaults.standard.removeObject(forKey: "samsung.token.\(television.host)") }
+        UserDefaults.standard.removeObject(forKey: "samsung.lastHost")
+        UserDefaults.standard.removeObject(forKey: "samsung.lastName")
+        disconnect()
+        selectedTelevision = nil
+        savedTelevision = nil
+    }
+
+    func testConnection() async -> Bool {
+        guard let host = (selectedTelevision ?? savedTelevision)?.host,
+              let url = URL(string: "http://\(host):8001/api/v2/") else { return false }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 2
+        guard let (_, response) = try? await URLSession.shared.data(for: request) else { return false }
+        return (response as? HTTPURLResponse)?.statusCode == 200
     }
 
     func connect(to television: SamsungTV) async {
@@ -71,6 +98,9 @@ final class RemoteStore: NSObject, ObservableObject {
                 pendingConnection = continuation
             }
             selectedTelevision = television
+            savedTelevision = television
+            UserDefaults.standard.set(television.host, forKey: "samsung.lastHost")
+            UserDefaults.standard.set(television.name, forKey: "samsung.lastName")
         } catch {
             state = .failed(error.localizedDescription)
             socket?.cancel()

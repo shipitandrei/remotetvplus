@@ -135,6 +135,7 @@ struct RemoteView: View {
 
 private struct KeyboardInputView: View {
     @ObservedObject var remote: RemoteStore
+    @AppStorage("liveKeyboard") private var liveKeyboard = true
     @Environment(\.dismiss) private var dismiss
     @FocusState private var isFocused: Bool
     @State private var text = ""
@@ -162,7 +163,9 @@ private struct KeyboardInputView: View {
                 TextField("Type on your TV", text: $text)
                     .focused($isFocused)
                     .submitLabel(.return)
-                    .onChange(of: text) { _, updatedText in remote.sendText(updatedText) }
+                    .onChange(of: text) { _, updatedText in
+                        if liveKeyboard { remote.sendText(updatedText) }
+                    }
                     .onSubmit(commit)
                 if !text.isEmpty {
                     Button { text = "" } label: {
@@ -184,6 +187,7 @@ private struct KeyboardInputView: View {
     }
 
     private func commit() {
+        if !liveKeyboard { remote.sendText(text) }
         remote.send(.select)
         remote.endTextInput()
         dismiss()
@@ -218,7 +222,7 @@ private struct TVPicker: View {
                     if remote.state == .waitingForApproval { Text("Approve the connection on your TV…").foregroundStyle(.secondary) }
                 }
                 Section {
-                    NavigationLink { SettingsView() } label: {
+                    NavigationLink { SettingsView(remote: remote) } label: {
                         Label("Settings", systemImage: "gearshape")
                     }
                 }
@@ -228,27 +232,108 @@ private struct TVPicker: View {
 }
 
 private struct SettingsView: View {
-    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
-    @AppStorage("reconnectOnReturn") private var reconnectOnReturn = true
+    @ObservedObject var remote: RemoteStore
+    @AppStorage(RemotePreferences.hapticsEnabled) private var hapticsEnabled = true
+    @AppStorage(RemotePreferences.reconnectOnReturn) private var reconnectOnReturn = true
+    @AppStorage(RemotePreferences.liveKeyboard) private var liveKeyboard = true
+    @State private var showingForgetConfirmation = false
 
     var body: some View {
         Form {
             Section {
                 Toggle("Haptics", isOn: $hapticsEnabled)
                 Toggle("Reconnect when returning", isOn: $reconnectOnReturn)
+                Toggle("Live keyboard input", isOn: $liveKeyboard)
             } header: {
                 Text("Remote")
             } footer: {
-                Text("Reconnects to your last TV when the app returns to the foreground.")
+                Text("Live keyboard input sends each change to the TV. Return still submits the field.")
+            }
+            Section("Current TV") {
+                if let television = remote.selectedTelevision ?? remote.savedTelevision {
+                    LabeledContent("Name", value: television.name)
+                    LabeledContent("Address", value: television.host)
+                    LabeledContent("Status", value: remote.state == .connected ? "Connected" : "Not connected")
+                    Button("Forget This TV", role: .destructive) { showingForgetConfirmation = true }
+                } else {
+                    Text("No TV selected").foregroundStyle(.secondary)
+                }
+            }
+            Section {
+                NavigationLink { ConnectionDiagnosticsView(remote: remote) } label: {
+                    Label("Discovery & Connection", systemImage: "antenna.radiowaves.left.and.right")
+                }
             }
             Section {
                 NavigationLink { DeveloperCreditView() } label: {
-                    Label("About Samsung Remote", systemImage: "info.circle")
+                    Label("About RemoteTV+", systemImage: "info.circle")
                 }
             }
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Forget this TV?", isPresented: $showingForgetConfirmation, titleVisibility: .visible) {
+            Button("Forget TV", role: .destructive) { remote.forget(remote.selectedTelevision) }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("You will need to pair with this TV again next time.")
+        }
+    }
+}
+
+private struct ConnectionDiagnosticsView: View {
+    @ObservedObject var remote: RemoteStore
+    @State private var testResult: String?
+    @State private var testing = false
+
+    var body: some View {
+        List {
+            Section("Discovery") {
+                LabeledContent("Last scan", value: remote.lastDiscoveryDate?.formatted(date: .abbreviated, time: .shortened) ?? "Not run")
+                LabeledContent("TVs found", value: "\(remote.lastDiscoveryCount)")
+                Text("Bonjour, SSDP, and local subnet fallback are used together.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Button { remote.search() } label: {
+                    Label("Search Again", systemImage: "arrow.clockwise")
+                }
+            }
+            Section("Connection") {
+                LabeledContent("State", value: stateDescription)
+                if let television = remote.selectedTelevision {
+                    LabeledContent("Host", value: television.host)
+                }
+                Button {
+                    testing = true
+                    testResult = nil
+                    Task {
+                        let reachable = await remote.testConnection()
+                        await MainActor.run {
+                            testing = false
+                            testResult = reachable ? "TV responded" : "No response"
+                        }
+                    }
+                } label: {
+                    if testing { ProgressView() } else { Label("Test Connection", systemImage: "bolt.horizontal") }
+                }
+                .disabled((remote.selectedTelevision ?? remote.savedTelevision) == nil || testing)
+                if let testResult { Text(testResult).foregroundStyle(.secondary) }
+            }
+        }
+        .navigationTitle("Discovery & Connection")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var stateDescription: String {
+        switch remote.state {
+        case .idle: "Idle"
+        case .searching: "Searching"
+        case .connecting: "Connecting"
+        case .waitingForApproval: "Waiting for approval"
+        case .connected: "Connected"
+        case .disconnected: "Disconnected"
+        case .failed: "Failed"
+        }
     }
 }
 
@@ -258,7 +343,7 @@ private struct DeveloperCreditView: View {
             Image(systemName: "tv")
                 .font(.system(size: 44, weight: .medium))
                 .foregroundStyle(.secondary)
-            Text("Samsung Remote")
+            Text("RemoteTV+")
                 .font(.title2.weight(.semibold))
             Text("Made by shipitandrei")
                 .multilineTextAlignment(.center)
@@ -274,9 +359,15 @@ private struct DeveloperCreditView: View {
                 .foregroundStyle(.tertiary)
         }
         .padding(32)
-        .navigationTitle("About")
+        .navigationTitle("About RemoteTV+")
         .navigationBarTitleDisplayMode(.inline)
     }
+}
+
+private enum RemotePreferences {
+    static let hapticsEnabled = "hapticsEnabled"
+    static let reconnectOnReturn = "reconnectOnReturn"
+    static let liveKeyboard = "liveKeyboard"
 }
 
 private extension View {

@@ -3,6 +3,7 @@ import UIKit
 
 struct RemoteView: View {
     @ObservedObject var remote: RemoteStore
+    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @State private var trayOpen = false
     @State private var touchStart: CGPoint?
     @State private var heldCommand: RemoteCommand?
@@ -43,7 +44,7 @@ struct RemoteView: View {
     private func header(scale: CGFloat) -> some View {
         HStack(spacing: 25 * scale) {
             Button { press(.mute) } label: { Image(systemName: "speaker.slash").font(.system(size: 36 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain).holdable(.mute, remote: remote)
-            Button { remote.search() } label: {
+            Button { remote.disconnect(); remote.selectedTelevision = nil } label: {
                     HStack(spacing: 10 * scale) { Text(remote.selectedTelevision?.name ?? "Choose a TV").font(.system(size: 30 * scale, weight: .semibold)).foregroundStyle(.white); Image(systemName: "chevron.right").font(.system(size: 29 * scale, weight: .regular)) }
                     .frame(width: 313 * scale, height: 87 * scale).glassCapsule()
             }.buttonStyle(.plain)
@@ -69,7 +70,7 @@ struct RemoteView: View {
                 let command: RemoteCommand = abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)
                 if heldCommand != command {
                     if let heldCommand { remote.end(heldCommand) }
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
                     heldCommand = command
                     remote.begin(command)
                 }
@@ -114,7 +115,7 @@ struct RemoteView: View {
     }
 
     private func trayAction(_ icon: String, _ command: RemoteCommand, _ label: String) -> some View { Button { press(command) } label: { Image(systemName: icon).frame(minWidth: 44, minHeight: 44) }.buttonStyle(.glass).holdable(command, remote: remote).accessibilityLabel(label) }
-    private func press(_ command: RemoteCommand) { UIImpactFeedbackGenerator(style: .light).impactOccurred(); remote.send(command) }
+    private func press(_ command: RemoteCommand) { if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }; remote.send(command) }
 }
 
 private struct TVPicker: View {
@@ -144,8 +145,58 @@ private struct TVPicker: View {
                     .disabled(manualAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || remote.state == .connecting || remote.state == .waitingForApproval)
                     if remote.state == .waitingForApproval { Text("Approve the connection on your TV…").foregroundStyle(.secondary) }
                 }
+                Section {
+                    NavigationLink { SettingsView() } label: {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                }
             }.navigationTitle("Choose a TV")
         }
+    }
+}
+
+private struct SettingsView: View {
+    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+    @AppStorage("reconnectOnReturn") private var reconnectOnReturn = true
+
+    var body: some View {
+        Form {
+            Section("Remote") {
+                Toggle("Haptics", isOn: $hapticsEnabled)
+                Toggle("Reconnect when returning", isOn: $reconnectOnReturn)
+            } footer: {
+                Text("Reconnects to your last TV when the app returns to the foreground.")
+            }
+            Section {
+                NavigationLink { DeveloperCreditView() } label: {
+                    Label("About Samsung Remote", systemImage: "info.circle")
+                }
+            }
+        }
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct DeveloperCreditView: View {
+    var body: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "tv")
+                .font(.system(size: 44, weight: .medium))
+                .foregroundStyle(.secondary)
+            Text("Samsung Remote")
+                .font(.title2.weight(.semibold))
+            Text("A focused remote for Samsung TVs, made by shipitandrei.")
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+            Text("Built with SwiftUI and the Samsung TV remote protocol.")
+                .font(.footnote)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.tertiary)
+        }
+        .padding(32)
+        .navigationTitle("About")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -153,7 +204,9 @@ private extension View {
     func holdable(_ command: RemoteCommand, remote: RemoteStore) -> some View {
         onLongPressGesture(minimumDuration: 0.25, maximumDistance: 30, pressing: { isPressing in
             if isPressing {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                if UserDefaults.standard.bool(forKey: "hapticsEnabled") || UserDefaults.standard.object(forKey: "hapticsEnabled") == nil {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                }
                 remote.begin(command)
             } else {
                 remote.end(command)

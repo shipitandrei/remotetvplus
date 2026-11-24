@@ -10,7 +10,9 @@ struct SamsungRemoteApp: App {
             RemoteView(remote: remote)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { remote.applicationDidBecomeActive() }
+            if phase == .active, UserDefaults.standard.object(forKey: "reconnectOnReturn") as? Bool ?? true {
+                remote.applicationDidBecomeActive()
+            }
         }
     }
 }

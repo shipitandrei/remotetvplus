@@ -124,15 +124,9 @@ private struct TVPicker: View {
 
 private extension View {
     func glassCircle() -> some View {
-        background(.ultraThinMaterial, in: Circle())
-            .overlay(Circle().fill(LinearGradient(colors: [.white.opacity(0.13), .clear, .black.opacity(0.18)], startPoint: .topLeading, endPoint: .bottomTrailing)))
-            .overlay(Circle().stroke(LinearGradient(colors: [.white.opacity(0.32), .white.opacity(0.08), .black.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
-            .shadow(color: .black.opacity(0.55), radius: 10, y: 6)
+        glassEffect(.regular.interactive(), in: Circle())
     }
     func glassCapsule() -> some View {
-        background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().fill(LinearGradient(colors: [.white.opacity(0.13), .clear, .black.opacity(0.18)], startPoint: .topLeading, endPoint: .bottomTrailing)))
-            .overlay(Capsule().stroke(LinearGradient(colors: [.white.opacity(0.32), .white.opacity(0.08), .black.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
-            .shadow(color: .black.opacity(0.55), radius: 10, y: 6)
+        glassEffect(.regular.interactive(), in: Capsule())
     }
 }

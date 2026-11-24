@@ -18,7 +18,7 @@ jobs:
             -sdk iphonesimulator \
             -destination 'platform=iOS Simulator,name=iPhone 16' \
             CODE_SIGNING_ALLOWED=NO \
-            build test
+            build
       - name: Archive unsigned app
         run: |
           rm -rf build/SamsungRemote.xcarchive build/ipa

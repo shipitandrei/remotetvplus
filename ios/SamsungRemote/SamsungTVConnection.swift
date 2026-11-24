@@ -99,6 +99,24 @@ final class RemoteStore: NSObject, ObservableObject {
     func begin(_ command: RemoteCommand) { send(command, action: "Press") }
     func end(_ command: RemoteCommand) { send(command, action: "Release") }
 
+    func sendText(_ text: String) {
+        guard state == .connected, socket?.state == .running, !text.isEmpty else { return }
+        let encoded = Data(text.utf8).base64EncodedString()
+        let message: [String: Any] = [
+            "method": "ms.remote.control",
+            "params": ["Cmd": encoded, "DataOfCmd": "base64", "TypeOfRemote": "SendInputString"]
+        ]
+        guard let payload = try? JSONSerialization.data(withJSONObject: message), let text = String(data: payload, encoding: .utf8) else { return }
+        socket?.send(.string(text), completionHandler: nil)
+    }
+
+    func endTextInput() {
+        guard state == .connected, socket?.state == .running else { return }
+        let message: [String: Any] = ["method": "ms.remote.control", "params": ["TypeOfRemote": "SendInputEnd"]]
+        guard let payload = try? JSONSerialization.data(withJSONObject: message), let text = String(data: payload, encoding: .utf8) else { return }
+        socket?.send(.string(text), completionHandler: nil)
+    }
+
     func disconnect() {
         socket?.cancel(with: .goingAway, reason: nil)
         socket = nil

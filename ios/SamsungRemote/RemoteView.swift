@@ -5,6 +5,7 @@ struct RemoteView: View {
     @ObservedObject var remote: RemoteStore
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @State private var trayOpen = false
+    @State private var keyboardOpen = false
     @State private var touchStart: CGPoint?
     @State private var heldCommand: RemoteCommand?
 
@@ -36,6 +37,11 @@ struct RemoteView: View {
         .sheet(isPresented: $trayOpen) {
             secondaryTray
                 .presentationDetents([.height(230)])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $keyboardOpen) {
+            KeyboardInputView(remote: remote)
+                .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
         }
         .task { remote.search() }
@@ -108,6 +114,7 @@ struct RemoteView: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 12) {
             trayAction("line.3.horizontal", .menu, "Menu"); trayAction("backward.fill", .rewind, "Rewind"); trayAction("forward.fill", .fastForward, "Fast forward")
             trayAction("minus", .volumeDown, "Volume down"); trayAction("rectangle.on.rectangle", .input, "Input"); trayAction("plus", .volumeUp, "Volume up")
+            Button { keyboardOpen = true; trayOpen = false } label: { Image(systemName: "keyboard").frame(minWidth: 44, minHeight: 44) }.buttonStyle(.glass).accessibilityLabel("Keyboard")
         }
         .padding(20)
         .frame(maxWidth: .infinity)
@@ -116,6 +123,53 @@ struct RemoteView: View {
 
     private func trayAction(_ icon: String, _ command: RemoteCommand, _ label: String) -> some View { Button { press(command) } label: { Image(systemName: icon).frame(minWidth: 44, minHeight: 44) }.buttonStyle(.glass).holdable(command, remote: remote).accessibilityLabel(label) }
     private func press(_ command: RemoteCommand) { if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }; remote.send(command) }
+}
+
+private struct KeyboardInputView: View {
+    @ObservedObject var remote: RemoteStore
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var isFocused: Bool
+    @State private var text = ""
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 20) {
+                Text("Type on your TV")
+                    .font(.title3.weight(.semibold))
+                TextField("Enter text", text: $text)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($isFocused)
+                    .submitLabel(.send)
+                    .onSubmit(send)
+                Button("Send") { send() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(text.isEmpty || remote.state != .connected)
+                if remote.state != .connected {
+                    Label("Connect to a TV to send text.", systemImage: "wifi.exclamationmark")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            .padding(24)
+            .navigationTitle("Keyboard")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Clear") { text = "" }.disabled(text.isEmpty)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { remote.endTextInput(); dismiss() }
+                }
+            }
+        }
+        .onAppear { isFocused = true }
+    }
+
+    private func send() {
+        remote.sendText(text)
+        text = ""
+    }
 }
 
 private struct TVPicker: View {

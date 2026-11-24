@@ -41,7 +41,7 @@ struct RemoteView: View {
         }
         .sheet(isPresented: $keyboardOpen) {
             KeyboardInputView(remote: remote)
-                .presentationDetents([.height(220)])
+                .presentationDetents([.height(250)])
                 .presentationDragIndicator(.visible)
         }
         .task { remote.search() }
@@ -111,22 +111,22 @@ struct RemoteView: View {
     }
 
     private var secondaryTray: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 12) {
-            trayAction("line.3.horizontal", .menu, "Menu"); trayAction("backward.fill", .rewind, "Rewind"); trayAction("forward.fill", .fastForward, "Fast forward")
-            trayAction("minus", .volumeDown, "Volume down"); trayAction("rectangle.on.rectangle", .input, "Input"); trayAction("plus", .volumeUp, "Volume up")
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity)
-        .background(.regularMaterial)
-        .overlay(alignment: .bottom) {
+        VStack(spacing: 16) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                trayAction("line.3.horizontal", .menu, "Menu"); trayAction("backward.fill", .rewind, "Rewind"); trayAction("forward.fill", .fastForward, "Fast forward")
+                trayAction("minus", .volumeDown, "Volume down"); trayAction("rectangle.on.rectangle", .input, "Input"); trayAction("plus", .volumeUp, "Volume up")
+            }
             Button { keyboardOpen = true; trayOpen = false } label: {
                 Label("Keyboard", systemImage: "keyboard")
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.glass)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 8)
         }
+        .padding(.horizontal, 20)
+        .padding(.top, 20)
+        .padding(.bottom, 14)
+        .frame(maxWidth: .infinity)
+        .background(.regularMaterial)
     }
 
     private func trayAction(_ icon: String, _ command: RemoteCommand, _ label: String) -> some View { Button { press(command) } label: { Image(systemName: icon).frame(minWidth: 44, minHeight: 44) }.buttonStyle(.glass).holdable(command, remote: remote).accessibilityLabel(label) }
@@ -140,42 +140,42 @@ private struct KeyboardInputView: View {
     @State private var text = ""
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 14) {
-                HStack(spacing: 10) {
-                    TextField("Type on your TV", text: $text)
-                        .textFieldStyle(.roundedBorder)
-                        .focused($isFocused)
-                        .submitLabel(.return)
-                        .onChange(of: text) { _, updatedText in remote.sendText(updatedText) }
-                        .onSubmit(commit)
-                    Button { commit() } label: {
-                        Image(systemName: "return")
-                            .frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .disabled(remote.state != .connected)
-                    .accessibilityLabel("Enter")
+        VStack(spacing: 18) {
+            HStack {
+                Button("Cancel") { remote.endTextInput(); dismiss() }
+                Spacer()
+                Text("Keyboard").font(.headline)
+                Spacer()
+                Button("Done") { remote.endTextInput(); dismiss() }
+            }
+            HStack(spacing: 10) {
+                TextField("Type on your TV", text: $text)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($isFocused)
+                    .submitLabel(.return)
+                    .onChange(of: text) { _, updatedText in remote.sendText(updatedText) }
+                    .onSubmit(commit)
+                Button { commit() } label: {
+                    Image(systemName: "return")
+                        .frame(width: 44, height: 44)
                 }
+                .buttonStyle(.glassProminent)
+                .disabled(remote.state != .connected)
+                .accessibilityLabel("Enter")
+            }
+            HStack {
+                Button("Clear") { text = "" }.disabled(text.isEmpty)
+                Spacer()
                 if remote.state != .connected {
-                    Label("Connect to a TV to send text.", systemImage: "wifi.exclamationmark")
+                    Text("Not connected")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-                Spacer()
             }
-            .padding(24)
-            .navigationTitle("Keyboard")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Clear") { text = "" }.disabled(text.isEmpty)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { remote.endTextInput(); dismiss() }
-                }
-            }
+            Spacer(minLength: 0)
         }
+        .padding(20)
+        .presentationBackground(.black)
         .onAppear { isFocused = true }
     }
 

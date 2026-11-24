@@ -25,12 +25,15 @@ final class RemoteStore: NSObject, ObservableObject {
     private lazy var session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
     private var pendingConnection: CheckedContinuation<Void, Error>?
     private var pendingTelevision: SamsungTV?
+    private var connecting = false
+    private var reconnectTask: Task<Void, Never>?
 
     override init() {
         super.init()
     }
 
     func search() {
+        guard state != .searching else { return }
         state = .searching
         televisions = []
         Task { @MainActor in
@@ -41,6 +44,11 @@ final class RemoteStore: NSObject, ObservableObject {
     }
 
     func connect(to television: SamsungTV) async {
+        guard !connecting else { return }
+        connecting = true
+        defer { connecting = false }
+        socket?.cancel()
+        socket = nil
         state = .connecting
         pendingTelevision = television
         var components = URLComponents()
@@ -48,7 +56,11 @@ final class RemoteStore: NSObject, ObservableObject {
         components.host = television.host
         components.port = 8002
         components.path = "/api/v2/channels/samsung.remote.control"
-        components.queryItems = [URLQueryItem(name: "name", value: Data("Samsung Remote".utf8).base64EncodedString())]
+        var query = [URLQueryItem(name: "name", value: Data("Samsung Remote".utf8).base64EncodedString())]
+        if let token = UserDefaults.standard.string(forKey: "samsung.token.\(television.host)") {
+            query.append(URLQueryItem(name: "token", value: token))
+        }
+        components.queryItems = query
         guard let url = components.url else { state = .failed("Invalid TV address"); pendingTelevision = nil; return }
         socket = session.webSocketTask(with: url)
         socket?.resume()
@@ -67,17 +79,20 @@ final class RemoteStore: NSObject, ObservableObject {
         }
     }
 
-    func send(_ command: RemoteCommand) {
+    func send(_ command: RemoteCommand, action: String = "Click") {
         guard state == .connected else { return }
         let message: [String: Any] = [
             "method": "ms.remote.control",
-            "params": ["Cmd": "Click", "DataOfCmd": command.samsungKey, "Option": "false", "TypeOfRemote": "SendRemoteKey"]
+            "params": ["Cmd": action, "DataOfCmd": command.samsungKey, "Option": "false", "TypeOfRemote": "SendRemoteKey"]
         ]
         guard let payload = try? JSONSerialization.data(withJSONObject: message), let text = String(data: payload, encoding: .utf8) else { return }
         socket?.send(.string(text)) { [weak self] error in
             if error != nil { Task { @MainActor in self?.state = .disconnected } }
         }
     }
+
+    func begin(_ command: RemoteCommand) { send(command, action: "Press") }
+    func end(_ command: RemoteCommand) { send(command, action: "Release") }
 
     func disconnect() {
         socket?.cancel(with: .goingAway, reason: nil)
@@ -112,6 +127,10 @@ final class RemoteStore: NSObject, ObservableObject {
         switch event {
         case "ms.channel.connect":
             state = .connected
+            if let token = token(in: object) {
+                UserDefaults.standard.set(token, forKey: "samsung.token.\(pendingTelevision?.host ?? "")")
+            }
+            selectedTelevision = pendingTelevision
             pendingConnection?.resume()
             pendingConnection = nil
         case "ms.channel.unauthorized", "ms.channel.timeOut":
@@ -121,6 +140,16 @@ final class RemoteStore: NSObject, ObservableObject {
         }
     }
 
+    private func token(in object: [String: Any]) -> String? {
+        if let value = object["token"] as? String, !value.isEmpty { return value }
+        if let data = object["data"] as? String,
+           let nested = try? JSONSerialization.jsonObject(with: Data(data.utf8)) as? [String: Any] {
+            return token(in: nested)
+        }
+        if let data = object["data"] as? [String: Any] { return token(in: data) }
+        return nil
+    }
+
     private func failConnection(_ error: Error) {
         pendingConnection?.resume(throwing: error)
         pendingConnection = nil
@@ -128,6 +157,16 @@ final class RemoteStore: NSObject, ObservableObject {
         socket?.cancel()
         socket = nil
         pendingTelevision = nil
+    }
+
+    func applicationDidBecomeActive() {
+        guard let television = selectedTelevision, state != .connected, reconnectTask == nil else { return }
+        reconnectTask = Task { @MainActor [weak self] in
+            defer { self?.reconnectTask = nil }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled, let self else { return }
+            await self.connect(to: television)
+        }
     }
 
 }
@@ -165,6 +204,7 @@ private enum TVDiscovery {
         browser.start(queue: queue)
         try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
         browser.cancel()
+        try? await Task.sleep(nanoseconds: 500_000_000)
         return collector.hosts
     }
 

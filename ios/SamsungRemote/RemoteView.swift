@@ -5,6 +5,7 @@ struct RemoteView: View {
     @ObservedObject var remote: RemoteStore
     @State private var trayOpen = false
     @State private var touchStart: CGPoint?
+    @State private var heldCommand: RemoteCommand?
 
     var body: some View {
         GeometryReader { proxy in
@@ -41,12 +42,12 @@ struct RemoteView: View {
 
     private func header(scale: CGFloat) -> some View {
         HStack(spacing: 25 * scale) {
-            Button { press(.mute) } label: { Image(systemName: "speaker.slash").font(.system(size: 34 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain)
+            Button { press(.mute) } label: { Image(systemName: "speaker.slash").font(.system(size: 36 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain)
             Button { remote.search() } label: {
-                    HStack(spacing: 10 * scale) { Text(remote.selectedTelevision?.name ?? "Choose a TV").font(.system(size: 28 * scale, weight: .semibold)).foregroundStyle(.white); Image(systemName: "chevron.right").font(.system(size: 27 * scale, weight: .regular)) }
+                    HStack(spacing: 10 * scale) { Text(remote.selectedTelevision?.name ?? "Choose a TV").font(.system(size: 30 * scale, weight: .semibold)).foregroundStyle(.white); Image(systemName: "chevron.right").font(.system(size: 29 * scale, weight: .regular)) }
                     .frame(width: 313 * scale, height: 87 * scale).glassCapsule()
             }.buttonStyle(.plain)
-            Button { press(.power) } label: { Image(systemName: "power").font(.system(size: 36 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain)
+            Button { press(.power) } label: { Image(systemName: "power").font(.system(size: 38 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain)
         }
         .foregroundStyle(Color.white.opacity(0.62))
     }
@@ -59,7 +60,19 @@ struct RemoteView: View {
                     VStack(spacing: 20 * scale) { ProgressView().tint(.gray).scaleEffect(1.25); Text("SEARCHING...").font(.system(size: 25 * scale, weight: .semibold)).foregroundStyle(.secondary) }
                 }
             }
-            .gesture(DragGesture(minimumDistance: 0).onChanged { value in if touchStart == nil { touchStart = value.startLocation } }.onEnded { value in
+            .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+                if touchStart == nil { touchStart = value.startLocation }
+                let start = touchStart ?? value.startLocation
+                let dx = value.location.x - start.x
+                let dy = value.location.y - start.y
+                guard max(abs(dx), abs(dy)) >= 18 else { return }
+                let command: RemoteCommand = abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)
+                if heldCommand != command {
+                    if let heldCommand { remote.end(heldCommand) }
+                    heldCommand = command
+                    remote.begin(command)
+                }
+            }.onEnded { value in
                 let start = touchStart ?? value.startLocation
                 let dx = value.location.x - start.x
                 let dy = value.location.y - start.y
@@ -67,7 +80,8 @@ struct RemoteView: View {
                     let x = value.location.x / max(539 * scale, 1)
                     let y = value.location.y / max(728 * scale, 1)
                     press(y < 0.18 ? .up : y > 0.82 ? .down : x < 0.18 ? .left : x > 0.82 ? .right : .select)
-                } else { press(abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)) }
+                } else if let heldCommand { remote.end(heldCommand) }
+                heldCommand = nil
                 touchStart = nil
             })
             .accessibilityLabel("TV touchpad")
@@ -115,7 +129,19 @@ private struct TVPicker: View {
                 }
                 Section("Connect by IP") {
                     TextField("TV address, for example 192.168.1.50", text: $manualAddress).textInputAutocapitalization(.never).keyboardType(.numbersAndPunctuation)
-                    Button("Connect") { let address = manualAddress.trimmingCharacters(in: .whitespacesAndNewlines); guard !address.isEmpty else { return }; Task { await remote.connect(to: SamsungTV(id: address, name: "Samsung TV", host: address)) } }.disabled(manualAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button {
+                        let address = manualAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !address.isEmpty else { return }
+                        Task { await remote.connect(to: SamsungTV(id: address, name: "Samsung TV", host: address)) }
+                    } label: {
+                        if remote.state == .connecting || remote.state == .waitingForApproval {
+                            ProgressView().frame(maxWidth: .infinity)
+                        } else {
+                            Text("Connect")
+                        }
+                    }
+                    .disabled(manualAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || remote.state == .connecting || remote.state == .waitingForApproval)
+                    if remote.state == .waitingForApproval { Text("Approve the connection on your TV…").foregroundStyle(.secondary) }
                 }
             }.navigationTitle("Choose a TV")
         }

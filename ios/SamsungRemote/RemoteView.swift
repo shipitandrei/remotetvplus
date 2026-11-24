@@ -8,7 +8,9 @@ struct RemoteView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let scale = min(proxy.size.width / 591, proxy.size.height / 1280)
+            let canvasWidth = max(proxy.size.width, UIScreen.main.bounds.width)
+            let canvasHeight = max(proxy.size.height, UIScreen.main.bounds.height)
+            let scale = min(canvasWidth / 591, canvasHeight / 1280)
             ZStack {
                 Color.black.ignoresSafeArea()
                 VStack(spacing: 0) {
@@ -22,6 +24,7 @@ struct RemoteView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
+            .frame(width: canvasWidth, height: canvasHeight)
             .ignoresSafeArea(.all)
         }
         .statusBarHidden(true)

@@ -161,9 +161,11 @@ private struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section("Remote") {
+            Section {
                 Toggle("Haptics", isOn: $hapticsEnabled)
                 Toggle("Reconnect when returning", isOn: $reconnectOnReturn)
+            } header: {
+                Text("Remote")
             } footer: {
                 Text("Reconnects to your last TV when the app returns to the foreground.")
             }

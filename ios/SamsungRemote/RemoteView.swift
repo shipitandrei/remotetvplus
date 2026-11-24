@@ -103,7 +103,7 @@ private struct TVPicker: View {
                 } else {
                     Section("Available TVs") {
                         ForEach(remote.televisions) { tv in
-                            Button(tv.name.isEmpty ? "Samsung TV" : tv.name) { remote.connect(to: tv) }
+                        Button(tv.name.isEmpty ? "Samsung TV" : tv.name) { Task { await remote.connect(to: tv) } }
                         }
                     }
                 }
@@ -114,7 +114,7 @@ private struct TVPicker: View {
                     Button("Connect") {
                         let address = manualAddress.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !address.isEmpty else { return }
-                        remote.connect(to: SamsungTV(id: address, name: "Samsung TV", host: address))
+                        Task { await remote.connect(to: SamsungTV(id: address, name: "Samsung TV", host: address)) }
                     }
                     .disabled(manualAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }

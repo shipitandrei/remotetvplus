@@ -22,6 +22,8 @@ final class RemoteStore: NSObject, ObservableObject {
 
     private var socket: URLSessionWebSocketTask?
     private lazy var session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+    private var pendingConnection: CheckedContinuation<Void, Error>?
+    private var pendingTelevision: SamsungTV?
 
     override init() {
         super.init()
@@ -37,20 +39,31 @@ final class RemoteStore: NSObject, ObservableObject {
         }
     }
 
-    func connect(to television: SamsungTV) {
-        selectedTelevision = television
+    func connect(to television: SamsungTV) async {
         state = .connecting
+        pendingTelevision = television
         var components = URLComponents()
         components.scheme = "wss"
         components.host = television.host
         components.port = 8002
         components.path = "/api/v2/channels/samsung.remote.control"
         components.queryItems = [URLQueryItem(name: "name", value: Data("Samsung Remote".utf8).base64EncodedString())]
-        guard let url = components.url else { state = .failed("Invalid TV address"); return }
+        guard let url = components.url else { state = .failed("Invalid TV address"); pendingTelevision = nil; return }
         socket = session.webSocketTask(with: url)
         socket?.resume()
         state = .waitingForApproval
         receive()
+        do {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                pendingConnection = continuation
+            }
+            selectedTelevision = television
+        } catch {
+            state = .failed(error.localizedDescription)
+            socket?.cancel()
+            socket = nil
+            pendingTelevision = nil
+        }
     }
 
     func send(_ command: RemoteCommand) {
@@ -69,20 +82,51 @@ final class RemoteStore: NSObject, ObservableObject {
         socket?.cancel(with: .goingAway, reason: nil)
         socket = nil
         state = .disconnected
+        pendingConnection?.resume(throwing: URLError(.cancelled))
+        pendingConnection = nil
     }
 
     private func receive() {
         socket?.receive { [weak self] result in
             Task { @MainActor in
                 switch result {
-                case .success:
-                    if self?.state == .waitingForApproval { self?.state = .connected }
+                case .success(let message):
+                    self?.handle(message)
                     self?.receive()
                 case .failure:
-                    self?.state = .disconnected
+                    self?.failConnection(URLError(.networkConnectionLost))
                 }
             }
         }
+    }
+
+    private func handle(_ message: URLSessionWebSocketTask.Message) {
+        let data: Data?
+        switch message {
+        case .string(let text): data = Data(text.utf8)
+        case .data(let value): data = value
+        @unknown default: data = nil
+        }
+        guard let data, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let event = object["event"] as? String else { return }
+        switch event {
+        case "ms.channel.connect":
+            state = .connected
+            pendingConnection?.resume()
+            pendingConnection = nil
+        case "ms.channel.unauthorized", "ms.channel.timeOut":
+            failConnection(URLError(.userAuthenticationRequired))
+        default:
+            break
+        }
+    }
+
+    private func failConnection(_ error: Error) {
+        pendingConnection?.resume(throwing: error)
+        pendingConnection = nil
+        state = .disconnected
+        socket?.cancel()
+        socket = nil
+        pendingTelevision = nil
     }
 
 }
@@ -167,9 +211,7 @@ private final class BonjourCollector: @unchecked Sendable {
 }
 
 extension RemoteStore: URLSessionWebSocketDelegate, URLSessionDelegate {
-    nonisolated func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {
-        Task { @MainActor in self.state = .connected }
-    }
+    nonisolated func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {}
 
     nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard error != nil else { return }

@@ -42,12 +42,12 @@ struct RemoteView: View {
 
     private func header(scale: CGFloat) -> some View {
         HStack(spacing: 25 * scale) {
-            Button { press(.mute) } label: { Image(systemName: "speaker.slash").font(.system(size: 36 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain)
+            Button { press(.mute) } label: { Image(systemName: "speaker.slash").font(.system(size: 36 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain).holdable(.mute, remote: remote)
             Button { remote.search() } label: {
                     HStack(spacing: 10 * scale) { Text(remote.selectedTelevision?.name ?? "Choose a TV").font(.system(size: 30 * scale, weight: .semibold)).foregroundStyle(.white); Image(systemName: "chevron.right").font(.system(size: 29 * scale, weight: .regular)) }
                     .frame(width: 313 * scale, height: 87 * scale).glassCapsule()
             }.buttonStyle(.plain)
-            Button { press(.power) } label: { Image(systemName: "power").font(.system(size: 38 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain)
+            Button { press(.power) } label: { Image(systemName: "power").font(.system(size: 38 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain).holdable(.power, remote: remote)
         }
         .foregroundStyle(Color.white.opacity(0.62))
     }
@@ -69,6 +69,7 @@ struct RemoteView: View {
                 let command: RemoteCommand = abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)
                 if heldCommand != command {
                     if let heldCommand { remote.end(heldCommand) }
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     heldCommand = command
                     remote.begin(command)
                 }
@@ -91,12 +92,12 @@ struct RemoteView: View {
 
     private func bottomControls(scale: CGFloat) -> some View {
         HStack(alignment: .center, spacing: 51 * scale) {
-            Button { press(.playPause) } label: { Image(systemName: "playpause.fill").font(.system(size: 39 * scale, weight: .regular)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain)
+            Button { press(.playPause) } label: { Image(systemName: "playpause.fill").font(.system(size: 39 * scale, weight: .regular)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain).holdable(.playPause, remote: remote)
             ZStack {
-                Button { press(.back) } label: { Image(systemName: "chevron.left").font(.system(size: 56 * scale, weight: .regular)).frame(width: 174 * scale, height: 174 * scale).glassCircle() }.buttonStyle(.plain)
+                Button { press(.back) } label: { Image(systemName: "chevron.left").font(.system(size: 56 * scale, weight: .regular)).frame(width: 174 * scale, height: 174 * scale).glassCircle() }.buttonStyle(.plain).holdable(.back, remote: remote)
                 Button("Tray") { trayOpen = true }.font(.system(size: 18 * scale, weight: .semibold)).buttonStyle(.plain).padding(.horizontal, 20 * scale).padding(.vertical, 10 * scale).glassCapsule().offset(y: -120 * scale).accessibilityHint("Show more remote controls")
             }
-            Button { press(.tv) } label: { Image(systemName: "tv").font(.system(size: 39 * scale, weight: .regular)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain)
+            Button { press(.tv) } label: { Image(systemName: "tv").font(.system(size: 39 * scale, weight: .regular)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain).holdable(.tv, remote: remote)
         }
         .frame(maxWidth: .infinity)
         .foregroundStyle(.secondary)
@@ -112,7 +113,7 @@ struct RemoteView: View {
         .background(.regularMaterial)
     }
 
-    private func trayAction(_ icon: String, _ command: RemoteCommand, _ label: String) -> some View { Button { press(command) } label: { Image(systemName: icon).frame(minWidth: 44, minHeight: 44) }.buttonStyle(.glass).accessibilityLabel(label) }
+    private func trayAction(_ icon: String, _ command: RemoteCommand, _ label: String) -> some View { Button { press(command) } label: { Image(systemName: icon).frame(minWidth: 44, minHeight: 44) }.buttonStyle(.glass).holdable(command, remote: remote).accessibilityLabel(label) }
     private func press(_ command: RemoteCommand) { UIImpactFeedbackGenerator(style: .light).impactOccurred(); remote.send(command) }
 }
 
@@ -149,6 +150,17 @@ private struct TVPicker: View {
 }
 
 private extension View {
+    func holdable(_ command: RemoteCommand, remote: RemoteStore) -> some View {
+        onLongPressGesture(minimumDuration: 0.25, maximumDistance: 30, pressing: { isPressing in
+            if isPressing {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                remote.begin(command)
+            } else {
+                remote.end(command)
+            }
+        }, perform: {})
+    }
+
     func glassCircle() -> some View {
         glassEffect(.regular.tint(.black.opacity(0.16)).interactive(), in: Circle())
     }

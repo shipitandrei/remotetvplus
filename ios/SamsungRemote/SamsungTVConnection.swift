@@ -80,7 +80,12 @@ final class RemoteStore: NSObject, ObservableObject {
     }
 
     func send(_ command: RemoteCommand, action: String = "Click") {
-        guard state == .connected else { return }
+        guard state == .connected, socket?.state == .running else {
+            if let television = selectedTelevision, state != .connecting, state != .waitingForApproval {
+                Task { await connect(to: television) }
+            }
+            return
+        }
         let message: [String: Any] = [
             "method": "ms.remote.control",
             "params": ["Cmd": action, "DataOfCmd": command.samsungKey, "Option": "false", "TypeOfRemote": "SendRemoteKey"]
@@ -160,7 +165,9 @@ final class RemoteStore: NSObject, ObservableObject {
     }
 
     func applicationDidBecomeActive() {
-        guard let television = selectedTelevision, state != .connected, reconnectTask == nil else { return }
+        guard let television = selectedTelevision,
+              (state != .connected || socket?.state != .running),
+              reconnectTask == nil else { return }
         reconnectTask = Task { @MainActor [weak self] in
             defer { self?.reconnectTask = nil }
             try? await Task.sleep(for: .milliseconds(350))

@@ -17,25 +17,25 @@ struct RemoteView: View {
             VStack(spacing: 18) {
                 header
                 touchpad
-                primaryControls
+            primaryControls
             }
             .padding(.horizontal, 22)
             .padding(.vertical, 18)
             .safeAreaPadding(.top)
             .safeAreaPadding(.bottom)
-            if trayOpen { secondaryTray }
         }
         .sheet(isPresented: Binding(get: { remote.selectedTelevision == nil }, set: { _ in })) {
             TVPicker(remote: remote)
         }
         .task { remote.search() }
+        .sheet(isPresented: $trayOpen) { secondaryTray.presentationDetents([.height(220)]) }
     }
 
     private var header: some View {
         HStack(spacing: 14) {
-            Button { press(.mute) } label: { Image(systemName: "speaker.slash").remoteCircle() }
-            Button { remote.search() } label: { HStack { Text(remote.selectedTelevision?.name ?? "Choose a TV"); Image(systemName: "chevron.right") }.remotePill() }
-            Button { press(.power) } label: { Image(systemName: "power").remoteCircle() }
+            Button { press(.mute) } label: { Image(systemName: "speaker.slash").remoteCircle() }.buttonStyle(.glass)
+            Button { remote.search() } label: { HStack { Text(remote.selectedTelevision?.name ?? "Choose a TV"); Image(systemName: "chevron.right") }.remotePill() }.buttonStyle(.glass)
+            Button { press(.power) } label: { Image(systemName: "power").remoteCircle() }.buttonStyle(.glass)
         }
     }
 
@@ -64,25 +64,28 @@ struct RemoteView: View {
 
     private var primaryControls: some View {
         HStack {
-            Button { press(.back) } label: { Image(systemName: "chevron.left").remoteCircle(size: 84) }
-            Button { press(.playPause) } label: { Image(systemName: "playpause.fill").remoteCircle(size: 128, primary: true) }
-            Button { press(.tv) } label: { Image(systemName: "tv").remoteCircle(size: 84) }
+            Button { press(.back) } label: { Image(systemName: "chevron.left").remoteCircle(size: 84) }.buttonStyle(.glass)
+            ZStack {
+                Button { press(.playPause) } label: { Image(systemName: "playpause.fill").remoteCircle(size: 128, primary: true) }.buttonStyle(.glassProminent)
+                Button("Tray") { trayOpen = true }
+                    .font(.caption.weight(.semibold))
+                    .buttonStyle(.glass)
+                    .offset(y: -76)
+                    .accessibilityHint("Show volume, playback, menu, and input controls")
+            }
+            Button { press(.tv) } label: { Image(systemName: "tv").remoteCircle(size: 84) }.buttonStyle(.glass)
         }
     }
 
     private var secondaryTray: some View {
         VStack(spacing: 12) {
-            Capsule().fill(.secondary).frame(width: 38, height: 4).contentShape(Rectangle()).onTapGesture { trayOpen = false }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3)) {
                 action("line.3.horizontal", .menu); action("backward.fill", .rewind); action("forward.fill", .fastForward)
                 action("minus", .volumeDown); action("rectangle.on.rectangle", .input); action("plus", .volumeUp)
             }
         }
-        .padding(14)
-        .background(.ultraThinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 28))
-        .padding(.horizontal, 14)
-        .transition(.move(edge: .bottom))
+        .padding(20)
+        .presentationDragIndicator(.visible)
     }
 
     private func action(_ icon: String, _ command: RemoteCommand) -> some View { Button { press(command) } label: { Image(systemName: icon).frame(minWidth: 44, minHeight: 44) } }
@@ -125,6 +128,6 @@ private struct TVPicker: View {
 }
 
 private extension View {
-    func remoteCircle(size: CGFloat = 64, primary: Bool = false) -> some View { frame(width: size, height: size).background(primary ? Color(.darkGray) : Color(.black.opacity(0.35))).clipShape(Circle()) }
-    func remotePill() -> some View { padding(.horizontal, 22).frame(height: 64).background(Color(.darkGray).opacity(0.45)).clipShape(Capsule()) }
+    func remoteCircle(size: CGFloat = 64, primary: Bool = false) -> some View { frame(width: size, height: size).contentShape(Circle()) }
+    func remotePill() -> some View { padding(.horizontal, 22).frame(height: 64).contentShape(Capsule()) }
 }

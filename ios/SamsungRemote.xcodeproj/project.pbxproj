@@ -6,12 +6,13 @@
 	objects = {
 		AA0000000000000000000001 /* Project object */ = { isa = PBXProject; attributes = { LastSwiftUpdateCheck = 1600; ORGANIZATIONNAME = "Samsung Remote"; TargetAttributes = { AA0000000000000000000010 = { CreatedOnToolsVersion = 16.0; }; }; }; buildConfigurationList = AA0000000000000000000020; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; mainGroup = AA0000000000000000000013; productRefGroup = AA0000000000000000000003; projectDirPath = ""; projectRoot = ""; targets = ( AA0000000000000000000010 ); };
 		AA0000000000000000000013 = { isa = PBXGroup; children = ( AA0000000000000000000002, AA0000000000000000000003 ); sourceTree = "<group>"; };
-		AA0000000000000000000002 /* SamsungRemote */ = { isa = PBXGroup; children = ( AA0000000000000000000004, AA0000000000000000000005, AA0000000000000000000006, AA0000000000000000000007 ); path = SamsungRemote; sourceTree = "<group>"; };
+		AA0000000000000000000002 /* SamsungRemote */ = { isa = PBXGroup; children = ( AA0000000000000000000004, AA0000000000000000000005, AA0000000000000000000006, AA0000000000000000000007, AA0000000000000000000014 ); path = SamsungRemote; sourceTree = "<group>"; };
 		AA0000000000000000000003 /* Products */ = { isa = PBXGroup; children = ( AA0000000000000000000008 ); name = Products; path = ""; sourceTree = "<group>"; };
 		AA0000000000000000000004 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SamsungRemoteApp.swift; sourceTree = "<group>"; };
 		AA0000000000000000000005 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteCommand.swift; sourceTree = "<group>"; };
 		AA0000000000000000000006 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SamsungTVConnection.swift; sourceTree = "<group>"; };
 		AA0000000000000000000007 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteView.swift; sourceTree = "<group>"; };
+		AA0000000000000000000014 = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0000000000000000000008 = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SamsungRemote.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000009 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( AA0000000000000000000031, AA0000000000000000000032, AA0000000000000000000033, AA0000000000000000000034 ); runOnlyForDeploymentPostprocessing = 0; };
 		AA0000000000000000000010 = { isa = PBXNativeTarget; buildConfigurationList = AA0000000000000000000021; buildPhases = ( AA0000000000000000000009, AA0000000000000000000011, AA0000000000000000000012 ); buildRules = (); dependencies = (); name = SamsungRemote; productName = SamsungRemote; productReference = AA0000000000000000000008; productType = "com.apple.product-type.application"; };
@@ -25,8 +26,8 @@
 		AA0000000000000000000021 = { isa = XCConfigurationList; buildConfigurations = ( AA0000000000000000000042, AA0000000000000000000043 ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		AA0000000000000000000040 = { isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; SWIFT_VERSION = 5.0; }; name = Debug; };
 		AA0000000000000000000041 = { isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; SWIFT_VERSION = 5.0; }; name = Release; };
-		AA0000000000000000000042 = { isa = XCBuildConfiguration; buildSettings = { PRODUCT_BUNDLE_IDENTIFIER = com.example.SamsungRemote; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; INFOPLIST_KEY_CFBundleDisplayName = "Samsung Remote"; INFOPLIST_KEY_NSMicrophoneUsageDescription = "Not used"; INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Find Samsung TVs on your local network."; SDKROOT = iphoneos; }; name = Debug; };
-		AA0000000000000000000043 = { isa = XCBuildConfiguration; buildSettings = { PRODUCT_BUNDLE_IDENTIFIER = com.example.SamsungRemote; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; INFOPLIST_KEY_CFBundleDisplayName = "Samsung Remote"; INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Find Samsung TVs on your local network."; SDKROOT = iphoneos; }; name = Release; };
+		AA0000000000000000000042 = { isa = XCBuildConfiguration; buildSettings = { INFOPLIST_FILE = SamsungRemote/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = com.example.SamsungRemote; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; SDKROOT = iphoneos; }; name = Debug; };
+		AA0000000000000000000043 = { isa = XCBuildConfiguration; buildSettings = { INFOPLIST_FILE = SamsungRemote/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = com.example.SamsungRemote; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; SDKROOT = iphoneos; }; name = Release; };
 	};
 	rootObject = AA0000000000000000000001;
 }

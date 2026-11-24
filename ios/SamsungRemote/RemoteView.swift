@@ -41,7 +41,7 @@ struct RemoteView: View {
         }
         .sheet(isPresented: $keyboardOpen) {
             KeyboardInputView(remote: remote)
-                .presentationDetents([.medium])
+                .presentationDetents([.height(220)])
                 .presentationDragIndicator(.visible)
         }
         .task { remote.search() }
@@ -114,11 +114,19 @@ struct RemoteView: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 12) {
             trayAction("line.3.horizontal", .menu, "Menu"); trayAction("backward.fill", .rewind, "Rewind"); trayAction("forward.fill", .fastForward, "Fast forward")
             trayAction("minus", .volumeDown, "Volume down"); trayAction("rectangle.on.rectangle", .input, "Input"); trayAction("plus", .volumeUp, "Volume up")
-            Button { keyboardOpen = true; trayOpen = false } label: { Image(systemName: "keyboard").frame(minWidth: 44, minHeight: 44) }.buttonStyle(.glass).accessibilityLabel("Keyboard")
         }
         .padding(20)
         .frame(maxWidth: .infinity)
         .background(.regularMaterial)
+        .overlay(alignment: .bottom) {
+            Button { keyboardOpen = true; trayOpen = false } label: {
+                Label("Keyboard", systemImage: "keyboard")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.glass)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 8)
+        }
     }
 
     private func trayAction(_ icon: String, _ command: RemoteCommand, _ label: String) -> some View { Button { press(command) } label: { Image(systemName: icon).frame(minWidth: 44, minHeight: 44) }.buttonStyle(.glass).holdable(command, remote: remote).accessibilityLabel(label) }
@@ -133,18 +141,22 @@ private struct KeyboardInputView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 20) {
-                Text("Type on your TV")
-                    .font(.title3.weight(.semibold))
-                TextField("Enter text", text: $text)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($isFocused)
-                    .submitLabel(.return)
-                    .onChange(of: text) { _, updatedText in remote.sendText(updatedText) }
-                    .onSubmit(commit)
-                Button("Enter") { commit() }
-                    .buttonStyle(.borderedProminent)
+            VStack(spacing: 14) {
+                HStack(spacing: 10) {
+                    TextField("Type on your TV", text: $text)
+                        .textFieldStyle(.roundedBorder)
+                        .focused($isFocused)
+                        .submitLabel(.return)
+                        .onChange(of: text) { _, updatedText in remote.sendText(updatedText) }
+                        .onSubmit(commit)
+                    Button { commit() } label: {
+                        Image(systemName: "return")
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.glassProminent)
                     .disabled(remote.state != .connected)
+                    .accessibilityLabel("Enter")
+                }
                 if remote.state != .connected {
                     Label("Connect to a TV to send text.", systemImage: "wifi.exclamationmark")
                         .font(.footnote)

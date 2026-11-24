@@ -84,8 +84,37 @@ struct RemoteView: View {
 
 private struct TVPicker: View {
     @ObservedObject var remote: RemoteStore
+    @State private var manualAddress = ""
     var body: some View {
-        NavigationStack { List(remote.televisions) { tv in Button(tv.name) { remote.connect(to: tv) } }.navigationTitle("Choose a TV") }
+        NavigationStack {
+            List {
+                if remote.televisions.isEmpty {
+                    Section {
+                        Text(remote.state == .searching ? "Searching for Samsung TVs…" : "No TVs found on this network.")
+                            .foregroundStyle(.secondary)
+                        Button("Search again") { remote.search() }
+                    }
+                } else {
+                    Section("Available TVs") {
+                        ForEach(remote.televisions) { tv in
+                            Button(tv.name.isEmpty ? "Samsung TV" : tv.name) { remote.connect(to: tv) }
+                        }
+                    }
+                }
+                Section("Connect by IP") {
+                    TextField("TV address, for example 192.168.1.50", text: $manualAddress)
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.numbersAndPunctuation)
+                    Button("Connect") {
+                        let address = manualAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !address.isEmpty else { return }
+                        remote.connect(to: SamsungTV(id: address, name: "Samsung TV", host: address))
+                    }
+                    .disabled(manualAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .navigationTitle("Choose a TV")
+        }
     }
 }
 

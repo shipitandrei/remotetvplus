@@ -19,3 +19,22 @@ jobs:
             -destination 'platform=iOS Simulator,name=iPhone 16' \
             CODE_SIGNING_ALLOWED=NO \
             build test
+      - name: Archive unsigned app
+        run: |
+          rm -rf build/SamsungRemote.xcarchive build/ipa
+          xcodebuild archive \
+            -project ios/SamsungRemote.xcodeproj \
+            -scheme SamsungRemote \
+            -sdk iphoneos \
+            -archivePath build/SamsungRemote.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO
+          mkdir -p build/ipa/Payload
+          cp -R build/SamsungRemote.xcarchive/Products/Applications/SamsungRemote.app build/ipa/Payload/
+          ditto -c -k --sequesterRsrc --keepParent build/ipa build/SamsungRemote.ipa
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SamsungRemote-unsigned-ipa
+          path: build/SamsungRemote.ipa

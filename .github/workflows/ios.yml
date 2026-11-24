@@ -16,7 +16,7 @@ jobs:
           xcodebuild -project ios/SamsungRemote.xcodeproj \
             -scheme SamsungRemote \
             -sdk iphonesimulator \
-            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
             CODE_SIGNING_ALLOWED=NO \
             build
       - name: Archive unsigned app

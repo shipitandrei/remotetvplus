@@ -46,7 +46,7 @@ struct RemoteView: View {
                 if max(abs(dx), abs(dy)) < 18 {
                     let width = max(value.startLocation.x, 1)
                     let x = value.location.x / width
-                    let action: RemoteCommand = x < .18 ? .left : x > .82 ? .right : .select
+                    let action: RemoteCommand = x < 0.18 ? .left : x > 0.82 ? .right : .select
                     remote.send(action)
                 } else { remote.send(abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)) }
                 touchStart = nil

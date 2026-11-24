@@ -2,6 +2,10 @@ import Foundation
 import Network
 import Combine
 
+private extension NSLock {
+    func withLock<T>(_ body: () -> T) -> T { lock(); defer { unlock() }; return body() }
+}
+
 struct SamsungTV: Identifiable, Hashable {
     let id: String
     let name: String
@@ -16,7 +20,6 @@ final class RemoteStore: NSObject, ObservableObject {
     @Published private(set) var televisions: [SamsungTV] = []
     @Published var selectedTelevision: SamsungTV?
 
-    private let browser = NWBrowser(for: .bonjour(type: "_samsungmsf._tcp", domain: nil), using: .tcp)
     private var socket: URLSessionWebSocketTask?
     private lazy var session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
 
@@ -27,19 +30,14 @@ final class RemoteStore: NSObject, ObservableObject {
     func search() {
         state = .searching
         televisions = []
-        browser.browseResultsChangedHandler = { [weak self] results, _ in
-            Task { @MainActor in
-                self?.televisions = results.compactMap(Self.television(from:))
-            }
+        Task { @MainActor in
+            let found = await TVDiscovery.find()
+            televisions = found
+            state = .idle
         }
-        browser.stateUpdateHandler = { [weak self] state in
-            if case .failed(let error) = state { Task { @MainActor in self?.state = .failed(error.localizedDescription) } }
-        }
-        browser.start(queue: .main)
     }
 
     func connect(to television: SamsungTV) {
-        browser.cancel()
         selectedTelevision = television
         state = .connecting
         var components = URLComponents()
@@ -87,9 +85,84 @@ final class RemoteStore: NSObject, ObservableObject {
         }
     }
 
-    private static func television(from result: NWBrowser.Result) -> SamsungTV? {
-        guard case let .service(name, _, _, _) = result.endpoint else { return nil }
-        return SamsungTV(id: name, name: name, host: name)
+}
+
+private enum TVDiscovery {
+    static func find(timeout: TimeInterval = 3) async -> [SamsungTV] {
+        async let bonjour = bonjourHosts(timeout: timeout)
+        async let ssdp = ssdpHosts(timeout: timeout)
+        let hosts = Set(await bonjour + ssdp)
+        return await withTaskGroup(of: SamsungTV?.self) { group in
+            for host in hosts {
+                group.addTask {
+                    guard let url = URL(string: "http://\(host):8001/api/v2/") else { return nil }
+                    guard let (data, _) = try? await URLSession.shared.data(from: url),
+                          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                          let device = object["device"] as? [String: Any]
+                    else { return SamsungTV(id: host, name: "Samsung TV", host: host) }
+                    let name = (object["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (device["modelName"] as? String) ?? "Samsung TV"
+                    return SamsungTV(id: host, name: name, host: host)
+                }
+            }
+            var found: [SamsungTV] = []
+            for await television in group { if let television { found.append(television) } }
+            return found.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        }
+    }
+
+    private static func bonjourHosts(timeout: TimeInterval) async -> [String] {
+        let collector = BonjourCollector()
+        let browser = NWBrowser(for: .bonjour(type: "_samsungmsf._tcp", domain: nil), using: .tcp)
+        let queue = DispatchQueue(label: "SamsungRemote.discovery")
+        browser.browseResultsChangedHandler = { results, _ in
+            for result in results { collector.resolve(result.endpoint, on: queue) }
+        }
+        browser.start(queue: queue)
+        try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+        browser.cancel()
+        return collector.hosts
+    }
+
+    private static func ssdpHosts(timeout: TimeInterval) async -> [String] {
+        let socket = NWConnection(host: "239.255.255.250", port: 1900, using: .udp)
+        let message = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: urn:samsung.com:device:RemoteControlReceiver:1\r\n\r\n"
+        return await withCheckedContinuation { continuation in
+            var hosts = Set<String>()
+            socket.stateUpdateHandler = { state in
+                if case .ready = state {
+                    socket.send(content: message.data(using: .utf8), completion: .contentProcessed { _ in })
+                    func receive() {
+                        socket.receiveMessage { data, _, _, _ in
+                            if let data, let text = String(data: data, encoding: .utf8), let location = text.split(separator: "\r\n").first(where: { $0.lowercased().hasPrefix("location:") }), let url = URL(string: location.dropFirst(9).trimmingCharacters(in: .whitespaces)), let host = url.host { hosts.insert(host); receive() }
+                        }
+                    }
+                    receive()
+                }
+            }
+            socket.start(queue: .global())
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { socket.cancel(); continuation.resume(returning: Array(hosts)) }
+        }
+    }
+}
+
+private final class BonjourCollector: @unchecked Sendable {
+    private let lock = NSLock()
+    private var found = Set<String>()
+    private var started = Set<String>()
+    var hosts: [String] { lock.withLock { Array(found) } }
+
+    func resolve(_ endpoint: NWEndpoint, on queue: DispatchQueue) {
+        let key = "\(endpoint)"
+        guard lock.withLock({ started.insert(key).inserted }) else { return }
+        let connection = NWConnection(to: endpoint, using: .tcp)
+        connection.stateUpdateHandler = { [weak self, weak connection] state in
+            if case .ready = state, case let .hostPort(host, _)? = connection?.currentPath?.remoteEndpoint {
+                let address = "\(host)".split(separator: "%").first.map(String.init) ?? "\(host)"
+                self?.lock.withLock { _ = self?.found.insert(address) }
+                connection?.cancel()
+            } else if case .failed = state { connection?.cancel() }
+        }
+        connection.start(queue: queue)
     }
 }
 

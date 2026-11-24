@@ -41,14 +41,14 @@ struct RemoteView: View {
 
     private func header(scale: CGFloat) -> some View {
         HStack(spacing: 25 * scale) {
-            Button { press(.mute) } label: { Image(systemName: "speaker.slash.fill").font(.system(size: 32 * scale)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain)
+            Button { press(.mute) } label: { Image(systemName: "speaker.slash").font(.system(size: 34 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain)
             Button { remote.search() } label: {
-                    HStack(spacing: 10 * scale) { Text(remote.selectedTelevision?.name ?? "Choose a TV").font(.system(size: 28 * scale, weight: .semibold)); Image(systemName: "chevron.right").font(.system(size: 25 * scale)) }
+                    HStack(spacing: 10 * scale) { Text(remote.selectedTelevision?.name ?? "Choose a TV").font(.system(size: 28 * scale, weight: .semibold)).foregroundStyle(.white); Image(systemName: "chevron.right").font(.system(size: 27 * scale, weight: .regular)) }
                     .frame(width: 313 * scale, height: 87 * scale).glassCapsule()
             }.buttonStyle(.plain)
-            Button { press(.power) } label: { Image(systemName: "power").font(.system(size: 34 * scale)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain)
+            Button { press(.power) } label: { Image(systemName: "power").font(.system(size: 36 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain)
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.white.opacity(0.62))
     }
 
     private func touchpad(scale: CGFloat) -> some View {
@@ -77,12 +77,12 @@ struct RemoteView: View {
 
     private func bottomControls(scale: CGFloat) -> some View {
         HStack(alignment: .center, spacing: 51 * scale) {
-            Button { press(.playPause) } label: { Image(systemName: "playpause.fill").font(.system(size: 36 * scale)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain)
+            Button { press(.playPause) } label: { Image(systemName: "playpause.fill").font(.system(size: 39 * scale, weight: .regular)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain)
             ZStack {
-                Button { press(.back) } label: { Image(systemName: "chevron.left").font(.system(size: 52 * scale)).frame(width: 174 * scale, height: 174 * scale).glassCircle() }.buttonStyle(.plain)
-                Button("Tray") { trayOpen = true }.font(.system(size: 18 * scale, weight: .semibold)).buttonStyle(.plain).padding(.horizontal, 20 * scale).padding(.vertical, 10 * scale).glassCapsule().offset(y: -128 * scale).accessibilityHint("Show more remote controls")
+                Button { press(.back) } label: { Image(systemName: "chevron.left").font(.system(size: 56 * scale, weight: .regular)).frame(width: 174 * scale, height: 174 * scale).glassCircle() }.buttonStyle(.plain)
+                Button("Tray") { trayOpen = true }.font(.system(size: 18 * scale, weight: .semibold)).buttonStyle(.plain).padding(.horizontal, 20 * scale).padding(.vertical, 10 * scale).glassCapsule().offset(y: -120 * scale).accessibilityHint("Show more remote controls")
             }
-            Button { press(.tv) } label: { Image(systemName: "tv").font(.system(size: 36 * scale)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain)
+            Button { press(.tv) } label: { Image(systemName: "tv").font(.system(size: 39 * scale, weight: .regular)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain)
         }
         .frame(maxWidth: .infinity)
         .foregroundStyle(.secondary)
@@ -124,9 +124,9 @@ private struct TVPicker: View {
 
 private extension View {
     func glassCircle() -> some View {
-        glassEffect(.regular.interactive(), in: Circle())
+        glassEffect(.regular.tint(.black.opacity(0.16)).interactive(), in: Circle())
     }
     func glassCapsule() -> some View {
-        glassEffect(.regular.interactive(), in: Capsule())
+        glassEffect(.regular.tint(.black.opacity(0.16)).interactive(), in: Capsule())
     }
 }

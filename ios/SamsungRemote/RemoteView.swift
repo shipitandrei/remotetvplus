@@ -22,6 +22,7 @@ struct RemoteView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
+            .ignoresSafeArea(.all)
         }
         .statusBarHidden(true)
         .sheet(isPresented: Binding(get: { remote.selectedTelevision == nil }, set: { _ in })) {
@@ -76,7 +77,7 @@ struct RemoteView: View {
             Button { press(.playPause) } label: { Image(systemName: "playpause.fill").font(.system(size: 36 * scale)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain)
             ZStack {
                 Button { press(.back) } label: { Image(systemName: "chevron.left").font(.system(size: 52 * scale)).frame(width: 174 * scale, height: 174 * scale).glassCircle() }.buttonStyle(.plain)
-                Button("Tray") { trayOpen = true }.font(.system(size: 18 * scale, weight: .semibold)).buttonStyle(.plain).padding(.horizontal, 20 * scale).padding(.vertical, 10 * scale).glassCapsule().offset(y: -92 * scale).accessibilityHint("Show more remote controls")
+                Button("Tray") { trayOpen = true }.font(.system(size: 18 * scale, weight: .semibold)).buttonStyle(.plain).padding(.horizontal, 20 * scale).padding(.vertical, 10 * scale).glassCapsule().offset(y: -128 * scale).accessibilityHint("Show more remote controls")
             }
             Button { press(.tv) } label: { Image(systemName: "tv").font(.system(size: 36 * scale)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain)
         }
@@ -119,6 +120,16 @@ private struct TVPicker: View {
 }
 
 private extension View {
-    func glassCircle() -> some View { background(.regularMaterial, in: Circle()).overlay(Circle().stroke(Color.white.opacity(0.16), lineWidth: 1)).shadow(color: .black.opacity(0.45), radius: 8, y: 5) }
-    func glassCapsule() -> some View { background(.regularMaterial, in: Capsule()).overlay(Capsule().stroke(Color.white.opacity(0.16), lineWidth: 1)).shadow(color: .black.opacity(0.45), radius: 8, y: 5) }
+    func glassCircle() -> some View {
+        background(.ultraThinMaterial, in: Circle())
+            .overlay(Circle().fill(LinearGradient(colors: [.white.opacity(0.13), .clear, .black.opacity(0.18)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .overlay(Circle().stroke(LinearGradient(colors: [.white.opacity(0.32), .white.opacity(0.08), .black.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+            .shadow(color: .black.opacity(0.55), radius: 10, y: 6)
+    }
+    func glassCapsule() -> some View {
+        background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().fill(LinearGradient(colors: [.white.opacity(0.13), .clear, .black.opacity(0.18)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .overlay(Capsule().stroke(LinearGradient(colors: [.white.opacity(0.32), .white.opacity(0.08), .black.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+            .shadow(color: .black.opacity(0.55), radius: 10, y: 6)
+    }
 }

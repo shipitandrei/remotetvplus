@@ -175,15 +175,18 @@ private enum TVDiscovery {
     static func find(timeout: TimeInterval = 5) async -> [SamsungTV] {
         async let bonjour = bonjourHosts(timeout: timeout)
         async let ssdp = ssdpHosts(timeout: timeout)
-        let hosts = Set(await bonjour + ssdp)
+        async let subnet = subnetHosts()
+        let hosts = Set(await bonjour + ssdp + subnet)
         return await withTaskGroup(of: SamsungTV?.self) { group in
             for host in hosts {
                 group.addTask {
                     guard let url = URL(string: "http://\(host):8001/api/v2/") else { return nil }
-                    guard let (data, _) = try? await URLSession.shared.data(from: url),
+                    var request = URLRequest(url: url)
+                    request.timeoutInterval = 0.8
+                    guard let (data, _) = try? await URLSession.shared.data(for: request),
                           let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                           let device = object["device"] as? [String: Any]
-                    else { return SamsungTV(id: host, name: "Samsung TV", host: host) }
+                    else { return nil }
                     let name = (object["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (device["modelName"] as? String) ?? "Samsung TV"
                     return SamsungTV(id: host, name: name, host: host)
                 }
@@ -214,6 +217,8 @@ private enum TVDiscovery {
         defer { Darwin.close(fd) }
         var reuse: Int32 = 1
         setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
+        var broadcast: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &broadcast, socklen_t(MemoryLayout<Int32>.size))
         let message = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: urn:samsung.com:device:RemoteControlReceiver:1\r\n\r\n"
         var target = sockaddr_in.ipv4("239.255.255.250", port: 1900)
         _ = withUnsafePointer(to: &target) { pointer in
@@ -236,6 +241,46 @@ private enum TVDiscovery {
             else { hosts.insert(String(cString: inet_ntoa(sender.sin_addr))) }
         }
         return Array(hosts)
+    }
+
+    private static func subnetHosts() async -> [String] {
+        guard let address = localIPv4Address(), address.split(separator: ".").count == 4 else { return [] }
+        let parts = address.split(separator: ".").map(String.init)
+        let prefix = parts.prefix(3).joined(separator: ".")
+        return await withTaskGroup(of: String?.self, returning: [String].self) { group in
+            for host in 1...254 {
+                let candidate = "\(prefix).\(host)"
+                group.addTask {
+                    guard let url = URL(string: "http://\(candidate):8001/api/v2/") else { return nil }
+                    var request = URLRequest(url: url)
+                    request.timeoutInterval = 0.25
+                    guard let (data, response) = try? await URLSession.shared.data(for: request),
+                          (response as? HTTPURLResponse)?.statusCode == 200,
+                          (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["device"] != nil else { return nil }
+                    return candidate
+                }
+            }
+            var found: [String] = []
+            for await candidate in group { if let candidate { found.append(candidate) } }
+            return found
+        }
+    }
+
+    private static func localIPv4Address() -> String? {
+        var address: String?
+        var interfaces: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&interfaces) == 0, let first = interfaces else { return nil }
+        defer { freeifaddrs(interfaces) }
+        for pointer in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            let interface = pointer.pointee
+            guard let name = interface.ifa_name, String(cString: name) == "en0",
+                  let interfaceAddress = interface.ifa_addr,
+                  interfaceAddress.pointee.sa_family == UInt8(AF_INET) else { continue }
+            var value = interfaceAddress.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
+            var buffer = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+            if inet_ntop(AF_INET, &value, &buffer, socklen_t(INET_ADDRSTRLEN)) != nil { address = String(cString: buffer) }
+        }
+        return address
     }
 }
 

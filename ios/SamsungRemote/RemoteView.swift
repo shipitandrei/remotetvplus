@@ -396,9 +396,11 @@ private struct ConnectionDiagnosticsView: View {
 private struct DeveloperCreditView: View {
     var body: some View {
         VStack(spacing: 18) {
-            Image(systemName: "tv")
-                .font(.system(size: 44, weight: .medium))
-                .foregroundStyle(.secondary)
+            Image("RemoteTVIcon")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 76, height: 76)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             Text("RemoteTV+")
                 .font(.title2.weight(.semibold))
             Text("Made by shipitandrei")

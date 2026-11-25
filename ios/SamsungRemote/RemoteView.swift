@@ -202,19 +202,51 @@ private struct TVPicker: View {
             List {
                 Section("Available TVs") {
                     if remote.televisions.isEmpty {
-                        Text(remote.state == .searching ? "Searching for Samsung TVs…" : "No TVs found on this network.")
-                            .foregroundStyle(.secondary)
+                        if remote.state == .searching {
+                            HStack(spacing: 10) {
+                                ProgressView()
+                                Text("Looking for TVs nearby")
+                            }
+                        } else {
+                            Text("No TVs found")
+                                .foregroundStyle(.secondary)
+                        }
                     } else {
                         ForEach(remote.televisions) { television in
-                            Button(television.name.isEmpty ? "Samsung TV" : television.name) {
+                            Button {
                                 Task { await remote.connect(to: television) }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "tv")
+                                        .font(.title3)
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 28)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(television.name.isEmpty ? "Samsung TV" : television.name)
+                                        if remote.savedTelevision?.host == television.host {
+                                            Text("Last used")
+                                                .font(.footnote)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.footnote.weight(.semibold))
+                                        .foregroundStyle(.tertiary)
+                                }
                             }
                         }
                     }
-                    Button("Scan Again") { remote.search() }
-                        .disabled(remote.state == .searching)
+                    Button {
+                        remote.search()
+                    } label: {
+                        Label("Scan Again", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(remote.state == .searching)
+                } footer: {
+                    Text("RemoteTV+ looks for your TV on your local network using several discovery methods.")
                 }
-                Section("Connect by IP") {
+                Section("Connect another way") {
                     TextField("TV address, for example 192.168.1.50", text: $manualAddress).textInputAutocapitalization(.never).keyboardType(.numbersAndPunctuation)
                     Button {
                         let address = manualAddress.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -229,6 +261,8 @@ private struct TVPicker: View {
                     }
                     .disabled(manualAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || remote.state == .connecting || remote.state == .waitingForApproval)
                     if remote.state == .waitingForApproval { Text("Approve the connection on your TV…").foregroundStyle(.secondary) }
+                } footer: {
+                    Text("Use this if your TV doesn't appear above.")
                 }
                 Section {
                     NavigationLink { SettingsView(remote: remote) } label: {
@@ -258,19 +292,19 @@ private struct SettingsView: View {
             } footer: {
                 Text("Text appears on your TV as you type. Press Return when you're done.")
             }
-            Section("Current TV") {
+            Section("Saved TV") {
                 if let television = remote.selectedTelevision ?? remote.savedTelevision {
                     LabeledContent("Name", value: television.name)
                     LabeledContent("Address", value: television.host)
-                    LabeledContent("Status", value: remote.state == .connected ? "Connected" : "Not connected")
-                    Button("Forget This TV", role: .destructive) { showingForgetConfirmation = true }
+                    LabeledContent("Status", value: connectionStatus)
+                    Button("Forget TV", role: .destructive) { showingForgetConfirmation = true }
                 } else {
-                    Text("No TV selected").foregroundStyle(.secondary)
+                    Text("No TV saved").foregroundStyle(.secondary)
                 }
             }
             Section {
                 NavigationLink { ConnectionDiagnosticsView(remote: remote) } label: {
-                    Label("Discovery & Connection", systemImage: "antenna.radiowaves.left.and.right")
+                    Label("Troubleshooting", systemImage: "wrench.and.screwdriver")
                 }
             }
             Section {
@@ -288,6 +322,15 @@ private struct SettingsView: View {
             Text("You'll need to pair with this TV again the next time you connect.")
         }
     }
+
+    private var connectionStatus: String {
+        switch remote.state {
+        case .connected: "Connected"
+        case .connecting: "Connecting"
+        case .waitingForApproval: "Waiting for approval"
+        default: "Paired"
+        }
+    }
 }
 
 private struct ConnectionDiagnosticsView: View {
@@ -297,10 +340,10 @@ private struct ConnectionDiagnosticsView: View {
 
     var body: some View {
         List {
-            Section("Discovery") {
+            Section("TV discovery") {
                 LabeledContent("Last scan", value: remote.lastDiscoveryDate?.formatted(date: .abbreviated, time: .shortened) ?? "Not run")
                 LabeledContent("TVs found", value: "\(remote.lastDiscoveryCount)")
-                Text("RemoteTV+ looks for your TV on your local network using several discovery methods.")
+                Text("RemoteTV+ checks your local network in a few different ways so your TV has more chances to appear.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Button { remote.search() } label: {
@@ -329,7 +372,7 @@ private struct ConnectionDiagnosticsView: View {
                 if let testResult { Text(testResult).foregroundStyle(.secondary) }
             }
         }
-        .navigationTitle("Discovery & Connection")
+        .navigationTitle("Troubleshooting")
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -360,6 +403,9 @@ private struct DeveloperCreditView: View {
             Text("My first Swift project 😉")
                 .font(.footnote)
                 .multilineTextAlignment(.center)
+                .foregroundStyle(.tertiary)
+            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0")")
+                .font(.footnote)
                 .foregroundStyle(.tertiary)
             Spacer()
             Text("Better check up, check up on the tele tonight")

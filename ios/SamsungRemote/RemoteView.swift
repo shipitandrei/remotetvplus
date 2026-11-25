@@ -44,7 +44,7 @@ struct RemoteView: View {
                 .presentationDetents([.height(130)])
                 .presentationDragIndicator(.visible)
         }
-        .task { remote.search() }
+        .task { await remote.connectToSavedTelevisionIfPossible() }
     }
 
     private func header(scale: CGFloat) -> some View {

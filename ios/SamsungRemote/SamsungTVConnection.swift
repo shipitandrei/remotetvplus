@@ -57,6 +57,17 @@ final class RemoteStore: NSObject, ObservableObject {
         }
     }
 
+    func connectToSavedTelevisionIfPossible() async {
+        guard selectedTelevision == nil, let television = savedTelevision else {
+            if selectedTelevision == nil { search() }
+            return
+        }
+        await connect(to: television)
+        if selectedTelevision == nil, !Task.isCancelled {
+            search()
+        }
+    }
+
     func forget(_ television: SamsungTV?) {
         let television = television ?? savedTelevision
         if let television { UserDefaults.standard.removeObject(forKey: "samsung.token.\(television.host)") }

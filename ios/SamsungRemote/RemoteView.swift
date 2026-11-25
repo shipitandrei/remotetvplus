@@ -200,7 +200,7 @@ private struct TVPicker: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Available TVs") {
+                Section {
                     if remote.televisions.isEmpty {
                         if remote.state == .searching {
                             HStack(spacing: 10) {
@@ -243,6 +243,8 @@ private struct TVPicker: View {
                         Label("Scan Again", systemImage: "arrow.clockwise")
                     }
                     .disabled(remote.state == .searching)
+                } header: {
+                    Text("Available TVs")
                 } footer: {
                     Text("RemoteTV+ looks for your TV on your local network using several discovery methods.")
                 }

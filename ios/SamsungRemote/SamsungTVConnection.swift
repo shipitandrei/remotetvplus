@@ -30,6 +30,8 @@ final class RemoteStore: NSObject, ObservableObject {
     private var pendingTelevision: SamsungTV?
     private var connecting = false
     private var reconnectTask: Task<Void, Never>?
+    private var discoveryTask: Task<Void, Never>?
+    private var handshakeTimeoutTask: Task<Void, Never>?
 
     override init() {
         super.init()
@@ -40,14 +42,18 @@ final class RemoteStore: NSObject, ObservableObject {
 
     func search() {
         guard state != .searching else { return }
+        discoveryTask?.cancel()
         state = .searching
         televisions = []
-        Task { @MainActor in
+        discoveryTask = Task { @MainActor [weak self] in
+            guard let self else { return }
             let found = await TVDiscovery.find()
+            guard !Task.isCancelled else { return }
             televisions = found
             lastDiscoveryCount = found.count
             lastDiscoveryDate = Date()
             state = .idle
+            discoveryTask = nil
         }
     }
 
@@ -76,8 +82,10 @@ final class RemoteStore: NSObject, ObservableObject {
         defer { connecting = false }
         socket?.cancel()
         socket = nil
+        handshakeTimeoutTask?.cancel()
         state = .connecting
         pendingTelevision = television
+        UserDefaults.standard.set(television.host, forKey: "samsung.pendingHost")
         var components = URLComponents()
         components.scheme = "wss"
         components.host = television.host
@@ -93,9 +101,18 @@ final class RemoteStore: NSObject, ObservableObject {
         socket?.resume()
         state = .waitingForApproval
         receive()
+        handshakeTimeoutTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(20))
+            guard !Task.isCancelled else { return }
+            self?.failConnection(URLError(.timedOut))
+        }
         do {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                pendingConnection = continuation
+            try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                    pendingConnection = continuation
+                }
+            } onCancel: {
+                Task { @MainActor [weak self] in self?.failConnection(URLError(.cancelled)) }
             }
             selectedTelevision = television
             savedTelevision = television
@@ -107,6 +124,9 @@ final class RemoteStore: NSObject, ObservableObject {
             socket = nil
             pendingTelevision = nil
         }
+        handshakeTimeoutTask?.cancel()
+        handshakeTimeoutTask = nil
+        UserDefaults.standard.removeObject(forKey: "samsung.pendingHost")
     }
 
     func send(_ command: RemoteCommand, action: String = "Click") {
@@ -232,24 +252,28 @@ private enum TVDiscovery {
         async let ssdp = ssdpHosts(timeout: timeout)
         async let subnet = subnetHosts()
         let hosts = Set(await bonjour + ssdp + subnet)
-        return await withTaskGroup(of: SamsungTV?.self) { group in
-            for host in hosts {
-                group.addTask {
-                    guard let url = URL(string: "http://\(host):8001/api/v2/") else { return nil }
-                    var request = URLRequest(url: url)
-                    request.timeoutInterval = 0.8
-                    guard let (data, _) = try? await URLSession.shared.data(for: request),
-                          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                          let device = object["device"] as? [String: Any]
-                    else { return nil }
-                    let name = (object["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (device["modelName"] as? String) ?? "Samsung TV"
-                    return SamsungTV(id: host, name: name, host: host)
+        var found: [SamsungTV] = []
+        let hosts = Array(hosts)
+        for start in stride(from: 0, to: hosts.count, by: 12) {
+            if Task.isCancelled { break }
+            let batch = hosts[start..<min(start + 12, hosts.count)]
+            await withTaskGroup(of: SamsungTV?.self) { group in
+                for host in batch {
+                    group.addTask {
+                        guard let url = URL(string: "http://\(host):8001/api/v2/") else { return nil }
+                        var request = URLRequest(url: url)
+                        request.timeoutInterval = 0.8
+                        guard let (data, _) = try? await URLSession.shared.data(for: request),
+                              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                              let device = object["device"] as? [String: Any] else { return nil }
+                        let name = (object["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (device["modelName"] as? String) ?? "Samsung TV"
+                        return SamsungTV(id: host, name: name, host: host)
+                    }
                 }
+                for await television in group { if let television { found.append(television) } }
             }
-            var found: [SamsungTV] = []
-            for await television in group { if let television { found.append(television) } }
-            return found.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         }
+        return found.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
     private static func bonjourHosts(timeout: TimeInterval) async -> [String] {
@@ -276,8 +300,11 @@ private enum TVDiscovery {
         setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &broadcast, socklen_t(MemoryLayout<Int32>.size))
         let message = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: urn:samsung.com:device:RemoteControlReceiver:1\r\n\r\n"
         var target = sockaddr_in.ipv4("239.255.255.250", port: 1900)
-        _ = withUnsafePointer(to: &target) { pointer in
-            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(fd, message, message.utf8.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+        for _ in 0..<2 {
+            _ = withUnsafePointer(to: &target) { pointer in
+                pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(fd, message, message.utf8.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+            }
+            usleep(100_000)
         }
         var hosts = Set<String>()
         var buffer = [UInt8](repeating: 0, count: 4096)
@@ -304,6 +331,7 @@ private enum TVDiscovery {
         let prefix = parts.prefix(3).joined(separator: ".")
         return await withTaskGroup(of: String?.self, returning: [String].self) { group in
             for host in 1...254 {
+                if Task.isCancelled { break }
                 let candidate = "\(prefix).\(host)"
                 group.addTask {
                     guard let url = URL(string: "http://\(candidate):8001/api/v2/") else { return nil }
@@ -380,7 +408,11 @@ extension RemoteStore: URLSessionWebSocketDelegate, URLSessionDelegate {
     }
 
     nonisolated func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
-        if let trust = challenge.protectionSpace.serverTrust {
+        let expectedHost = UserDefaults.standard.string(forKey: "samsung.pendingHost")
+        if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+           challenge.protectionSpace.port == 8002,
+           challenge.protectionSpace.host == expectedHost,
+           let trust = challenge.protectionSpace.serverTrust {
             completionHandler(.useCredential, URLCredential(trust: trust))
         } else {
             completionHandler(.performDefaultHandling, nil)

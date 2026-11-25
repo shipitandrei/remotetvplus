@@ -200,10 +200,19 @@ private struct TVPicker: View {
     var body: some View {
         NavigationStack {
             List {
-                if remote.televisions.isEmpty {
-                    Section { Text(remote.state == .searching ? "Searching for Samsung TVs…" : "No TVs found on this network.").foregroundStyle(.secondary); Button("Search again") { remote.search() } }
-                } else {
-                    Section("Available TVs") { ForEach(remote.televisions) { television in Button(television.name.isEmpty ? "Samsung TV" : television.name) { Task { await remote.connect(to: television) } } } }
+                Section("Available TVs") {
+                    if remote.televisions.isEmpty {
+                        Text(remote.state == .searching ? "Searching for Samsung TVs…" : "No TVs found on this network.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(remote.televisions) { television in
+                            Button(television.name.isEmpty ? "Samsung TV" : television.name) {
+                                Task { await remote.connect(to: television) }
+                            }
+                        }
+                    }
+                    Button("Scan Again") { remote.search() }
+                        .disabled(remote.state == .searching)
                 }
                 Section("Connect by IP") {
                     TextField("TV address, for example 192.168.1.50", text: $manualAddress).textInputAutocapitalization(.never).keyboardType(.numbersAndPunctuation)
@@ -247,7 +256,7 @@ private struct SettingsView: View {
             } header: {
                 Text("Remote")
             } footer: {
-                Text("Live keyboard input sends each change to the TV. Return still submits the field.")
+                Text("Text appears on your TV as you type. Press Return when you're done.")
             }
             Section("Current TV") {
                 if let television = remote.selectedTelevision ?? remote.savedTelevision {
@@ -276,7 +285,7 @@ private struct SettingsView: View {
             Button("Forget TV", role: .destructive) { remote.forget(remote.selectedTelevision) }
             Button("Cancel", role: .cancel) { }
         } message: {
-            Text("You will need to pair with this TV again next time.")
+            Text("You'll need to pair with this TV again the next time you connect.")
         }
     }
 }
@@ -291,7 +300,7 @@ private struct ConnectionDiagnosticsView: View {
             Section("Discovery") {
                 LabeledContent("Last scan", value: remote.lastDiscoveryDate?.formatted(date: .abbreviated, time: .shortened) ?? "Not run")
                 LabeledContent("TVs found", value: "\(remote.lastDiscoveryCount)")
-                Text("Bonjour, SSDP, and local subnet fallback are used together.")
+                Text("RemoteTV+ looks for your TV on your local network using several discovery methods.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Button { remote.search() } label: {

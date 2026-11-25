@@ -68,11 +68,25 @@ struct RemoteView: View {
                 }
             }
             .gesture(DragGesture(minimumDistance: 0).onChanged { value in
-                if touchStart == nil { touchStart = value.startLocation }
+                if touchStart == nil {
+                    touchStart = value.startLocation
+                    let x = value.startLocation.x / max(539 * scale, 1)
+                    let y = value.startLocation.y / max(728 * scale, 1)
+                    let edgeCommand: RemoteCommand? =
+                        y < 0.18 ? .up :
+                        y > 0.82 ? .down :
+                        x < 0.18 ? .left :
+                        x > 0.82 ? .right : nil
+                    if let edgeCommand {
+                        heldCommand = edgeCommand
+                        if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                        remote.begin(edgeCommand)
+                    }
+                }
                 let start = touchStart ?? value.startLocation
                 let dx = value.location.x - start.x
                 let dy = value.location.y - start.y
-                guard max(abs(dx), abs(dy)) >= 18 else { return }
+                guard heldCommand == nil, max(abs(dx), abs(dy)) >= 18 else { return }
                 let command: RemoteCommand = abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)
                 if heldCommand != command {
                     if let heldCommand { remote.end(heldCommand) }
@@ -84,11 +98,13 @@ struct RemoteView: View {
                 let start = touchStart ?? value.startLocation
                 let dx = value.location.x - start.x
                 let dy = value.location.y - start.y
-                if max(abs(dx), abs(dy)) < 18 {
+                if let heldCommand {
+                    remote.end(heldCommand)
+                } else if max(abs(dx), abs(dy)) < 18 {
                     let x = value.location.x / max(539 * scale, 1)
                     let y = value.location.y / max(728 * scale, 1)
                     press(y < 0.18 ? .up : y > 0.82 ? .down : x < 0.18 ? .left : x > 0.82 ? .right : .select)
-                } else if let heldCommand { remote.end(heldCommand) }
+                }
                 heldCommand = nil
                 touchStart = nil
             })

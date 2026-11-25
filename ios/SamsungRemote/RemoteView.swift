@@ -248,7 +248,7 @@ private struct TVPicker: View {
                 } footer: {
                     Text("RemoteTV+ looks for your TV on your local network using several discovery methods.")
                 }
-                Section("Connect another way") {
+                Section {
                     TextField("TV address, for example 192.168.1.50", text: $manualAddress).textInputAutocapitalization(.never).keyboardType(.numbersAndPunctuation)
                     Button {
                         let address = manualAddress.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -263,6 +263,8 @@ private struct TVPicker: View {
                     }
                     .disabled(manualAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || remote.state == .connecting || remote.state == .waitingForApproval)
                     if remote.state == .waitingForApproval { Text("Approve the connection on your TV…").foregroundStyle(.secondary) }
+                } header: {
+                    Text("Connect another way")
                 } footer: {
                     Text("Use this if your TV doesn't appear above.")
                 }

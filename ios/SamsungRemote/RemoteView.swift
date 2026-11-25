@@ -145,8 +145,48 @@ struct RemoteView: View {
         .background(.regularMaterial)
     }
 
-    private func trayAction(_ icon: String, _ command: RemoteCommand, _ label: String) -> some View { Button { press(command) } label: { Image(systemName: icon).frame(minWidth: 44, minHeight: 44) }.buttonStyle(.glass).holdable(command, remote: remote).accessibilityLabel(label) }
+    private func trayAction(_ icon: String, _ command: RemoteCommand, _ label: String) -> some View { TrayHoldButton(icon: icon, command: command, label: label, remote: remote) }
     private func press(_ command: RemoteCommand) { if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }; remote.send(command) }
+}
+
+private struct TrayHoldButton: View {
+    let icon: String
+    let command: RemoteCommand
+    let label: String
+    @ObservedObject var remote: RemoteStore
+    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+    @State private var isPressing = false
+
+    var body: some View {
+        Image(systemName: icon)
+            .frame(minWidth: 44, minHeight: 44)
+            .frame(maxWidth: .infinity)
+            .glassEffect(.regular.interactive(), in: Capsule())
+            .contentShape(Capsule())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in
+                        guard !isPressing else { return }
+                        isPressing = true
+                        if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                        remote.begin(command)
+                    }
+                    .onEnded { _ in
+                        finishPress()
+                    }
+            )
+            .onDisappear { finishPress() }
+            .accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { remote.send(command) }
+    }
+
+    private func finishPress() {
+        guard isPressing else { return }
+        isPressing = false
+        remote.end(command)
+    }
 }
 
 private struct KeyboardInputView: View {

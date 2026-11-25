@@ -251,9 +251,9 @@ private enum TVDiscovery {
         async let bonjour = bonjourHosts(timeout: timeout)
         async let ssdp = ssdpHosts(timeout: timeout)
         async let subnet = subnetHosts()
-        let hosts = Set(await bonjour + ssdp + subnet)
+        let candidateHosts = Set(await bonjour + ssdp + subnet)
         var found: [SamsungTV] = []
-        let hosts = Array(hosts)
+        let hosts = Array(candidateHosts)
         for start in stride(from: 0, to: hosts.count, by: 12) {
             if Task.isCancelled { break }
             let batch = hosts[start..<min(start + 12, hosts.count)]

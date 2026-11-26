@@ -518,7 +518,7 @@ private extension View {
                 .allowsHitTesting(false)
             }
             .overlay {
-                shape.strokeBorder(
+                shape.stroke(
                     LinearGradient(
                         colors: [
                             .white.opacity(0.15),

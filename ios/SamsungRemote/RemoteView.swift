@@ -502,37 +502,11 @@ private extension View {
     }
 
     func topRemotePlastic<S: Shape>(_ shape: S) -> some View {
-        glassEffect(.regular.tint(.white.opacity(0.07)).interactive(), in: shape)
+        glassEffect(.regular.tint(.black.opacity(0.16)).interactive(), in: shape)
             .overlay {
-                shape.fill(
-                    LinearGradient(
-                        stops: [
-                            .init(color: .white.opacity(0.075), location: 0),
-                            .init(color: .white.opacity(0.025), location: 0.38),
-                            .init(color: .black.opacity(0.08), location: 1)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .allowsHitTesting(false)
+                shape.strokeBorder(Color.white.opacity(0.045), lineWidth: 0.7)
+                    .allowsHitTesting(false)
             }
-            .overlay {
-                shape.stroke(
-                    LinearGradient(
-                        colors: [
-                            .white.opacity(0.15),
-                            .white.opacity(0.045),
-                            .white.opacity(0.075)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 0.8
-                )
-                .allowsHitTesting(false)
-            }
-            .shadow(color: .black.opacity(0.22), radius: 3, y: 2)
     }
 
     func glassCircle() -> some View {

@@ -504,7 +504,7 @@ private extension View {
     func topRemotePlastic<S: Shape>(_ shape: S) -> some View {
         glassEffect(.regular.tint(.black.opacity(0.16)).interactive(), in: shape)
             .overlay {
-                shape.strokeBorder(Color.white.opacity(0.045), lineWidth: 0.7)
+                shape.stroke(Color.white.opacity(0.045), lineWidth: 0.7)
                     .allowsHitTesting(false)
             }
     }

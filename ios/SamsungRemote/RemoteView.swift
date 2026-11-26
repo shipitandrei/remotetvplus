@@ -49,12 +49,12 @@ struct RemoteView: View {
 
     private func header(scale: CGFloat) -> some View {
         HStack(spacing: 25 * scale) {
-            Button { press(.mute) } label: { Image(systemName: "speaker.slash").font(.system(size: 36 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain).holdable(.mute, remote: remote)
+            Button { press(.mute) } label: { Image(systemName: "speaker.slash").font(.system(size: 36 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).topRemotePlastic(Circle()) }.buttonStyle(.plain).holdable(.mute, remote: remote)
             Button { remote.disconnect(); remote.selectedTelevision = nil } label: {
                     HStack(spacing: 11 * scale) { Text(remote.selectedTelevision?.name ?? "Choose a TV").font(.system(size: 31 * scale, weight: .semibold)).foregroundStyle(.white); Image(systemName: "chevron.right").font(.system(size: 28 * scale, weight: .regular)) }
-                    .frame(width: 313 * scale, height: 87 * scale).glassCapsule()
+                    .frame(width: 313 * scale, height: 87 * scale).topRemotePlastic(Capsule())
             }.buttonStyle(.plain)
-            Button { press(.power) } label: { Image(systemName: "power").font(.system(size: 38 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain).holdable(.power, remote: remote)
+            Button { press(.power) } label: { Image(systemName: "power").font(.system(size: 38 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).topRemotePlastic(Circle()) }.buttonStyle(.plain).holdable(.power, remote: remote)
         }
         .foregroundStyle(Color.white.opacity(0.56))
     }
@@ -499,6 +499,40 @@ private extension View {
                 remote.end(command)
             }
         }, perform: {})
+    }
+
+    func topRemotePlastic<S: Shape>(_ shape: S) -> some View {
+        glassEffect(.regular.tint(.white.opacity(0.07)).interactive(), in: shape)
+            .overlay {
+                shape.fill(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .white.opacity(0.075), location: 0),
+                            .init(color: .white.opacity(0.025), location: 0.38),
+                            .init(color: .black.opacity(0.08), location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .allowsHitTesting(false)
+            }
+            .overlay {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            .white.opacity(0.15),
+                            .white.opacity(0.045),
+                            .white.opacity(0.075)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.8
+                )
+                .allowsHitTesting(false)
+            }
+            .shadow(color: .black.opacity(0.22), radius: 3, y: 2)
     }
 
     func glassCircle() -> some View {

@@ -51,12 +51,12 @@ struct RemoteView: View {
         HStack(spacing: 25 * scale) {
             Button { press(.mute) } label: { Image(systemName: "speaker.slash").font(.system(size: 36 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain).holdable(.mute, remote: remote)
             Button { remote.disconnect(); remote.selectedTelevision = nil } label: {
-                    HStack(spacing: 10 * scale) { Text(remote.selectedTelevision?.name ?? "Choose a TV").font(.system(size: 30 * scale, weight: .semibold)).foregroundStyle(.white); Image(systemName: "chevron.right").font(.system(size: 29 * scale, weight: .regular)) }
+                    HStack(spacing: 11 * scale) { Text(remote.selectedTelevision?.name ?? "Choose a TV").font(.system(size: 31 * scale, weight: .semibold)).foregroundStyle(.white); Image(systemName: "chevron.right").font(.system(size: 28 * scale, weight: .regular)) }
                     .frame(width: 313 * scale, height: 87 * scale).glassCapsule()
             }.buttonStyle(.plain)
             Button { press(.power) } label: { Image(systemName: "power").font(.system(size: 38 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).glassCircle() }.buttonStyle(.plain).holdable(.power, remote: remote)
         }
-        .foregroundStyle(Color.white.opacity(0.62))
+        .foregroundStyle(Color.white.opacity(0.56))
     }
 
     private func touchpad(scale: CGFloat) -> some View {
@@ -115,10 +115,10 @@ struct RemoteView: View {
 
     private func bottomControls(scale: CGFloat) -> some View {
         HStack(alignment: .center, spacing: 51 * scale) {
-            Button { press(.playPause) } label: { Image(systemName: "playpause.fill").font(.system(size: 39 * scale, weight: .regular)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain).holdable(.playPause, remote: remote)
+            Button { press(.playPause) } label: { Image(systemName: "playpause").font(.system(size: 39 * scale, weight: .regular)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain).holdable(.playPause, remote: remote)
             ZStack {
                 Button { press(.back) } label: { Image(systemName: "chevron.left").font(.system(size: 56 * scale, weight: .regular)).frame(width: 174 * scale, height: 174 * scale).glassCircle() }.buttonStyle(.plain).holdable(.back, remote: remote)
-                Button("Tray") { trayOpen = true }.font(.system(size: 18 * scale, weight: .semibold)).buttonStyle(.plain).padding(.horizontal, 20 * scale).padding(.vertical, 10 * scale).glassCapsule().offset(y: -120 * scale).accessibilityHint("Show more remote controls")
+                Button("Tray") { trayOpen = true }.font(.system(size: 18 * scale, weight: .semibold)).foregroundStyle(Color.white.opacity(0.68)).buttonStyle(.plain).padding(.horizontal, 20 * scale).padding(.vertical, 10 * scale).glassCapsule().offset(y: -120 * scale).accessibilityHint("Show more remote controls")
             }
             Button { press(.tv) } label: { Image(systemName: "tv").font(.system(size: 39 * scale, weight: .regular)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain).holdable(.tv, remote: remote)
         }
@@ -503,8 +503,10 @@ private extension View {
 
     func glassCircle() -> some View {
         glassEffect(.regular.tint(.black.opacity(0.16)).interactive(), in: Circle())
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.075), lineWidth: 0.7))
     }
     func glassCapsule() -> some View {
         glassEffect(.regular.tint(.black.opacity(0.16)).interactive(), in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.075), lineWidth: 0.7))
     }
 }

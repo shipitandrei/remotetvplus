@@ -118,7 +118,7 @@ struct RemoteView: View {
             Button { press(.playPause) } label: { Image(systemName: "playpause").font(.system(size: 39 * scale, weight: .regular)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain).holdable(.playPause, remote: remote)
             ZStack {
                 Button { press(.back) } label: { Image(systemName: "chevron.left").font(.system(size: 56 * scale, weight: .regular)).frame(width: 174 * scale, height: 174 * scale).glassCircle() }.buttonStyle(.plain).holdable(.back, remote: remote)
-                Button("Tray") { trayOpen = true }.font(.system(size: 18 * scale, weight: .semibold)).foregroundStyle(Color.white.opacity(0.68)).buttonStyle(.plain).padding(.horizontal, 20 * scale).padding(.vertical, 10 * scale).glassCapsule().offset(y: -120 * scale).accessibilityHint("Show more remote controls")
+                Button { trayOpen = true } label: { Image(systemName: "ellipsis").font(.system(size: 22 * scale, weight: .medium)).frame(width: 60 * scale, height: 44 * scale).foregroundStyle(Color.white.opacity(0.68)).glassCapsule() }.buttonStyle(.plain).offset(y: -120 * scale).accessibilityLabel("More controls").accessibilityHint("Show more remote controls")
             }
             Button { press(.tv) } label: { Image(systemName: "tv").font(.system(size: 39 * scale, weight: .regular)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain).holdable(.tv, remote: remote)
         }

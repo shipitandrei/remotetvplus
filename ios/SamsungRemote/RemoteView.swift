@@ -244,8 +244,10 @@ private struct KeyboardInputView: View {
 
     private func commit() {
         if !liveKeyboard { remote.sendText(text) }
-        remote.send(.select)
+        // End Samsung's text-input session before sending Enter; some Tizen TVs
+        // ignore KEY_ENTER while SendInputString mode is still active.
         remote.endTextInput()
+        remote.send(.select)
         dismiss()
     }
 }

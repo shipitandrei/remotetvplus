@@ -8,6 +8,9 @@ struct SamsungRemoteApp: App {
     var body: some Scene {
         WindowGroup {
             RemoteView(remote: remote)
+                // RemoteTV+ intentionally follows the Apple TV Remote's
+                // always-dark appearance, independent of the system setting.
+                .preferredColorScheme(.dark)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, UserDefaults.standard.object(forKey: "reconnectOnReturn") as? Bool ?? true {

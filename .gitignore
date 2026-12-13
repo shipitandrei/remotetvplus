@@ -1,0 +1,21 @@
+# Xcode
+DerivedData/
+build/
+*.ipa
+*.xcarchive
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+
+# Swift Package Manager
+.build/
+Package.resolved
+
+# macOS
+.DS_Store
+._*
+
+# Backups and local artifacts
+*.backup
+*.return-fix-backup
+build-artifact-*/

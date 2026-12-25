@@ -1,10 +1,25 @@
 import SwiftUI
 import UIKit
+import PhotosUI
 
 struct RemoteView: View {
     @ObservedObject var remote: RemoteStore
     @AppStorage(RemotePreferences.hapticsEnabled) private var hapticsEnabled = true
     @AppStorage(RemotePreferences.deviceIcon) private var deviceIcon = "tv"
+    @AppStorage(RemotePreferences.trackpadThemeScale) private var trackpadThemeScale = 1.0
+    @AppStorage(RemotePreferences.trackpadThemeOffsetX) private var trackpadThemeOffsetX = 0.0
+    @AppStorage(RemotePreferences.trackpadThemeOffsetY) private var trackpadThemeOffsetY = 0.0
+    @AppStorage(RemotePreferences.trackpadThemeVersion) private var trackpadThemeVersion = 0
+    @State private var trackpadThemeImage: UIImage? = TrackpadThemeStore.loadImage()
+    @AppStorage(RemotePreferences.wallpaperScale) private var wallpaperScale = 1.0
+    @AppStorage(RemotePreferences.wallpaperOffsetX) private var wallpaperOffsetX = 0.0
+    @AppStorage(RemotePreferences.wallpaperOffsetY) private var wallpaperOffsetY = 0.0
+    @AppStorage(RemotePreferences.wallpaperBlur) private var wallpaperBlur = 0.0
+    @AppStorage(RemotePreferences.wallpaperVersion) private var wallpaperVersion = 0
+    @AppStorage(RemotePreferences.trackpadOpacity) private var trackpadOpacity = 1.0
+    @AppStorage(RemotePreferences.trackpadThemeFollowsOpacity) private var trackpadThemeFollowsOpacity = false
+    @AppStorage(RemotePreferences.blurBehindTrackpad) private var blurBehindTrackpad = true
+    @State private var wallpaperImage: UIImage? = BackgroundWallpaperStore.loadImage()
     @State private var trayOpen = false
     @State private var keyboardOpen = false
     @State private var touchStart: CGPoint?
@@ -19,6 +34,17 @@ struct RemoteView: View {
             let scale = min(canvasWidth / 591, canvasHeight / 1280)
             ZStack {
                 Color.black.ignoresSafeArea()
+                if let wallpaperImage {
+                    Image(uiImage: wallpaperImage)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: canvasWidth, height: canvasHeight)
+                        .scaleEffect(max(1.0, wallpaperScale))
+                        .offset(x: wallpaperOffsetX * scale, y: wallpaperOffsetY * scale)
+                        .blur(radius: wallpaperBlur)
+                        .clipped()
+                        .ignoresSafeArea()
+                }
                 VStack(spacing: 0) {
                     Spacer().frame(height: 97 * scale)
                     header(scale: scale)
@@ -74,12 +100,39 @@ struct RemoteView: View {
     }
 
     private func touchpad(scale: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: 73 * scale, style: .continuous)
-            .fill(Color(red: 0.105, green: 0.105, blue: 0.115))
+        let shape = RoundedRectangle(cornerRadius: 73 * scale, style: .continuous)
+        return shape
+            .fill(Color.clear)
+            .background {
+                if blurBehindTrackpad {
+                    shape.fill(.ultraThinMaterial)
+                }
+            }
+            .overlay {
+                shape.fill(Color(red: 0.105, green: 0.105, blue: 0.115).opacity(trackpadOpacity))
+            }
+            .overlay {
+                if let themeImage = trackpadThemeImage {
+                    Image(uiImage: themeImage)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 539 * scale, height: 728 * scale)
+                        .scaleEffect(trackpadThemeScale)
+                        .offset(x: trackpadThemeOffsetX * scale, y: trackpadThemeOffsetY * scale)
+                        .opacity(trackpadThemeFollowsOpacity ? trackpadOpacity : 1.0)
+                }
+            }
+            .clipShape(shape)
             .overlay {
                 if remote.state == .searching {
                     VStack(spacing: 20 * scale) { ProgressView().tint(.gray).scaleEffect(1.25); Text("SEARCHING...").font(.system(size: 25 * scale, weight: .semibold)).foregroundStyle(.secondary) }
                 }
+            }
+            .onChange(of: trackpadThemeVersion) { _, _ in
+                trackpadThemeImage = TrackpadThemeStore.loadImage()
+            }
+            .onChange(of: wallpaperVersion) { _, _ in
+                wallpaperImage = BackgroundWallpaperStore.loadImage()
             }
             .gesture(DragGesture(minimumDistance: 0).onChanged { value in
                 if touchStart == nil {
@@ -542,6 +595,22 @@ private struct SettingsView: View {
     @AppStorage(RemotePreferences.reconnectOnReturn) private var reconnectOnReturn = true
     @AppStorage(RemotePreferences.liveKeyboard) private var liveKeyboard = true
     @AppStorage(RemotePreferences.deviceIcon) private var deviceIcon = "tv"
+    @AppStorage(RemotePreferences.trackpadThemeScale) private var trackpadThemeScale = 1.0
+    @AppStorage(RemotePreferences.trackpadThemeOffsetX) private var trackpadThemeOffsetX = 0.0
+    @AppStorage(RemotePreferences.trackpadThemeOffsetY) private var trackpadThemeOffsetY = 0.0
+    @AppStorage(RemotePreferences.trackpadThemeVersion) private var trackpadThemeVersion = 0
+    @State private var selectedThemeItem: PhotosPickerItem?
+    @State private var themeImage: UIImage? = TrackpadThemeStore.loadImage()
+    @AppStorage(RemotePreferences.wallpaperScale) private var wallpaperScale = 1.0
+    @AppStorage(RemotePreferences.wallpaperOffsetX) private var wallpaperOffsetX = 0.0
+    @AppStorage(RemotePreferences.wallpaperOffsetY) private var wallpaperOffsetY = 0.0
+    @AppStorage(RemotePreferences.wallpaperBlur) private var wallpaperBlur = 0.0
+    @AppStorage(RemotePreferences.wallpaperVersion) private var wallpaperVersion = 0
+    @AppStorage(RemotePreferences.trackpadOpacity) private var trackpadOpacity = 1.0
+    @AppStorage(RemotePreferences.trackpadThemeFollowsOpacity) private var trackpadThemeFollowsOpacity = false
+    @AppStorage(RemotePreferences.blurBehindTrackpad) private var blurBehindTrackpad = true
+    @State private var selectedWallpaperItem: PhotosPickerItem?
+    @State private var wallpaperImage: UIImage? = BackgroundWallpaperStore.loadImage()
     @State private var showingForgetConfirmation = false
 
     var body: some View {
@@ -559,6 +628,120 @@ private struct SettingsView: View {
                 Text("Remote")
             } footer: {
                 Text("Text appears on your TV as you type. Press Return when you're done.")
+            }
+            Section {
+                PhotosPicker(selection: $selectedThemeItem, matching: .images, photoLibrary: .shared()) {
+                    Label(themeImage == nil ? "Import image" : "Replace image", systemImage: "photo.on.rectangle")
+                }
+                if let themeImage {
+                    NavigationLink {
+                        TrackpadThemeEditorView(
+                            image: themeImage,
+                            scale: $trackpadThemeScale,
+                            offsetX: $trackpadThemeOffsetX,
+                            offsetY: $trackpadThemeOffsetY
+                        )
+                    } label: {
+                        Label("Position & crop", systemImage: "crop")
+                    }
+                    Button("Remove trackpad theme", role: .destructive) {
+                        TrackpadThemeStore.clear()
+                        self.themeImage = nil
+                        trackpadThemeScale = 1.0
+                        trackpadThemeOffsetX = 0.0
+                        trackpadThemeOffsetY = 0.0
+                        trackpadThemeVersion += 1
+                    }
+                }
+            } header: {
+                Text("Trackpad theme")
+            } footer: {
+                Text("Transparent PNGs keep the classic gray trackpad behind them.")
+            }
+            Section {
+                PhotosPicker(selection: $selectedWallpaperItem, matching: .images, photoLibrary: .shared()) {
+                    Label(wallpaperImage == nil ? "Import wallpaper" : "Replace wallpaper", systemImage: "photo")
+                }
+                if let wallpaperImage {
+                    NavigationLink {
+                        BackgroundWallpaperEditorView(
+                            image: wallpaperImage,
+                            scale: $wallpaperScale,
+                            offsetX: $wallpaperOffsetX,
+                            offsetY: $wallpaperOffsetY,
+                            blur: $wallpaperBlur
+                        )
+                    } label: {
+                        Label("Position & crop", systemImage: "crop")
+                    }
+                    Button("Remove wallpaper", role: .destructive) {
+                        BackgroundWallpaperStore.clear()
+                        self.wallpaperImage = nil
+                        wallpaperScale = 1.0
+                        wallpaperOffsetX = 0.0
+                        wallpaperOffsetY = 0.0
+                        wallpaperBlur = 0.0
+                        wallpaperVersion += 1
+                    }
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Wallpaper blur")
+                        Spacer()
+                        Text("\(Int(wallpaperBlur.rounded()))")
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                    Slider(value: $wallpaperBlur, in: 0...40)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Trackpad opacity")
+                        Spacer()
+                        Text("\(Int((trackpadOpacity * 100).rounded()))%")
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                    Slider(value: $trackpadOpacity, in: 0...1)
+                }
+                Toggle("Trackpad theme follows opacity", isOn: $trackpadThemeFollowsOpacity)
+                Toggle("Blur behind trackpad", isOn: $blurBehindTrackpad)
+            } header: {
+                Text("Wallpaper")
+            }
+            .onChange(of: selectedWallpaperItem) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self),
+                       let image = UIImage(data: data) {
+                        BackgroundWallpaperStore.saveImage(image)
+                        await MainActor.run {
+                            self.wallpaperImage = image
+                            wallpaperScale = 1.0
+                            wallpaperOffsetX = 0.0
+                            wallpaperOffsetY = 0.0
+                            wallpaperVersion += 1
+                            selectedWallpaperItem = nil
+                        }
+                    }
+                }
+            }
+            .onChange(of: selectedThemeItem) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self),
+                       let image = UIImage(data: data) {
+                        TrackpadThemeStore.saveImage(image)
+                        await MainActor.run {
+                            self.themeImage = image
+                            trackpadThemeScale = 1.0
+                            trackpadThemeOffsetX = 0.0
+                            trackpadThemeOffsetY = 0.0
+                            trackpadThemeVersion += 1
+                            selectedThemeItem = nil
+                        }
+                    }
+                }
             }
             Section("Saved TV") {
                 if let television = remote.selectedTelevision ?? remote.savedTelevision {
@@ -694,6 +877,256 @@ private enum RemotePreferences {
     static let reconnectOnReturn = "reconnectOnReturn"
     static let liveKeyboard = "liveKeyboard"
     static let deviceIcon = "deviceIcon"
+    static let trackpadThemeScale = "trackpadThemeScale"
+    static let trackpadThemeOffsetX = "trackpadThemeOffsetX"
+    static let trackpadThemeOffsetY = "trackpadThemeOffsetY"
+    static let trackpadThemeVersion = "trackpadThemeVersion"
+    static let wallpaperScale = "wallpaperScale"
+    static let wallpaperOffsetX = "wallpaperOffsetX"
+    static let wallpaperOffsetY = "wallpaperOffsetY"
+    static let wallpaperBlur = "wallpaperBlur"
+    static let wallpaperVersion = "wallpaperVersion"
+    static let trackpadOpacity = "trackpadOpacity"
+    static let trackpadThemeFollowsOpacity = "trackpadThemeFollowsOpacity"
+    static let blurBehindTrackpad = "blurBehindTrackpad"
+}
+
+private enum BackgroundWallpaperStore {
+    private static var fileURL: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("background-wallpaper.png")
+    }
+
+    static func loadImage() -> UIImage? {
+        guard let data = try? Data(contentsOf: fileURL) else { return nil }
+        return UIImage(data: data)
+    }
+
+    static func saveImage(_ image: UIImage) {
+        if let data = image.pngData() {
+            try? data.write(to: fileURL, options: .atomic)
+        }
+    }
+
+    static func clear() {
+        try? FileManager.default.removeItem(at: fileURL)
+    }
+}
+
+private struct BackgroundWallpaperEditorView: View {
+    let image: UIImage
+    @Binding var scale: Double
+    @Binding var offsetX: Double
+    @Binding var offsetY: Double
+    @Binding var blur: Double
+    @State private var dragStart: CGSize?
+    @State private var pinchStartScale: Double?
+
+    private let referenceWidth: CGFloat = 591
+    private let referenceHeight: CGFloat = 1280
+
+    var body: some View {
+        let previewScale: CGFloat = 0.34
+        let previewWidth = referenceWidth * previewScale
+        let previewHeight = referenceHeight * previewScale
+        let frameShape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+
+        VStack(spacing: 20) {
+            frameShape
+                .fill(Color.black)
+                .overlay {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: previewWidth, height: previewHeight)
+                        .scaleEffect(max(1.0, scale))
+                        .offset(x: offsetX * previewScale, y: offsetY * previewScale)
+                        .blur(radius: blur * previewScale)
+                }
+                .clipShape(frameShape)
+                .overlay(
+                    frameShape.strokeBorder(Color.white.opacity(0.16), lineWidth: 1)
+                )
+                .frame(width: previewWidth, height: previewHeight)
+                .contentShape(frameShape)
+                .gesture(
+                    SimultaneousGesture(
+                        DragGesture()
+                            .onChanged { value in
+                                if dragStart == nil {
+                                    dragStart = CGSize(width: offsetX, height: offsetY)
+                                }
+                                let start = dragStart ?? .zero
+                                offsetX = Double(start.width + value.translation.width / previewScale)
+                                offsetY = Double(start.height + value.translation.height / previewScale)
+                            }
+                            .onEnded { _ in dragStart = nil },
+                        MagnificationGesture()
+                            .onChanged { value in
+                                if pinchStartScale == nil {
+                                    pinchStartScale = scale
+                                }
+                                let base = pinchStartScale ?? scale
+                                scale = max(1.0, min(4.0, base * Double(value)))
+                            }
+                            .onEnded { _ in pinchStartScale = nil }
+                    )
+                )
+
+            VStack(spacing: 12) {
+                HStack {
+                    Text("Zoom")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text(String(format: "%.1f×", max(1.0, scale)))
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                Slider(value: $scale, in: 1.0...4.0)
+
+                HStack {
+                    Text("Blur")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text("\(Int(blur.rounded()))")
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                Slider(value: $blur, in: 0...40)
+            }
+            .padding(.horizontal, 28)
+
+            Button("Reset position") {
+                withAnimation(.easeOut(duration: 0.18)) {
+                    scale = 1.0
+                    offsetX = 0.0
+                    offsetY = 0.0
+                }
+            }
+            .buttonStyle(.glass)
+
+            Spacer()
+        }
+        .padding(.top, 20)
+        .background(Color.black.ignoresSafeArea())
+        .navigationTitle("Wallpaper")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private enum TrackpadThemeStore {
+    private static var fileURL: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("trackpad-theme.png")
+    }
+
+    static func loadImage() -> UIImage? {
+        guard let data = try? Data(contentsOf: fileURL) else { return nil }
+        return UIImage(data: data)
+    }
+
+    static func saveImage(_ image: UIImage) {
+        if let pngData = image.pngData() {
+            try? pngData.write(to: fileURL, options: .atomic)
+        }
+    }
+
+    static func clear() {
+        try? FileManager.default.removeItem(at: fileURL)
+    }
+}
+
+private struct TrackpadThemeEditorView: View {
+    let image: UIImage
+    @Binding var scale: Double
+    @Binding var offsetX: Double
+    @Binding var offsetY: Double
+    @State private var dragStart: CGSize?
+    @State private var pinchStartScale: Double?
+
+    private let referenceWidth: CGFloat = 539
+    private let referenceHeight: CGFloat = 728
+    private let referenceCornerRadius: CGFloat = 73
+
+    var body: some View {
+        let previewScale: CGFloat = 0.5
+        let previewWidth = referenceWidth * previewScale
+        let previewHeight = referenceHeight * previewScale
+        let shape = RoundedRectangle(cornerRadius: referenceCornerRadius * previewScale, style: .continuous)
+
+        VStack(spacing: 24) {
+            shape
+                .fill(Color(red: 0.105, green: 0.105, blue: 0.115))
+                .overlay {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: previewWidth, height: previewHeight)
+                        .scaleEffect(scale)
+                        .offset(x: offsetX * previewScale, y: offsetY * previewScale)
+                }
+                .clipShape(shape)
+                .overlay(
+                    shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+                )
+                .frame(width: previewWidth, height: previewHeight)
+                .contentShape(shape)
+                .gesture(
+                    SimultaneousGesture(
+                        DragGesture()
+                            .onChanged { value in
+                                if dragStart == nil {
+                                    dragStart = CGSize(width: offsetX, height: offsetY)
+                                }
+                                let start = dragStart ?? .zero
+                                offsetX = Double(start.width + value.translation.width / previewScale)
+                                offsetY = Double(start.height + value.translation.height / previewScale)
+                            }
+                            .onEnded { _ in dragStart = nil },
+                        MagnificationGesture()
+                            .onChanged { value in
+                                if pinchStartScale == nil {
+                                    pinchStartScale = scale
+                                }
+                                let base = pinchStartScale ?? scale
+                                scale = max(0.5, min(4.0, base * Double(value)))
+                            }
+                            .onEnded { _ in pinchStartScale = nil }
+                    )
+                )
+
+            VStack(spacing: 12) {
+                HStack {
+                    Text("Zoom")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text(String(format: "%.1f×", scale))
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                Slider(value: $scale, in: 0.5...4.0)
+            }
+            .padding(.horizontal, 28)
+
+            Button("Reset position") {
+                withAnimation(.easeOut(duration: 0.18)) {
+                    scale = 1.0
+                    offsetX = 0.0
+                    offsetY = 0.0
+                }
+            }
+            .buttonStyle(.glass)
+
+            Spacer()
+        }
+        .padding(.top, 24)
+        .background(Color.black.ignoresSafeArea())
+        .navigationTitle("Trackpad theme")
+        .navigationBarTitleDisplayMode(.inline)
+    }
 }
 
 private enum DeviceIconOption: String, CaseIterable, Identifiable {

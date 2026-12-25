@@ -24,7 +24,7 @@
         {
           "blend-mode" : "normal",
           "fill" : {
-            "solid" : "srgb:0.55686,0.55686,0.57647,1.00000"
+            "solid" : "srgb:1.00000,1.00000,1.00000,1.00000"
           },
           "glass" : true,
           "hidden" : false,

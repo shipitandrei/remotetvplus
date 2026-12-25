@@ -3,7 +3,8 @@ import UIKit
 
 struct RemoteView: View {
     @ObservedObject var remote: RemoteStore
-    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+    @AppStorage(RemotePreferences.hapticsEnabled) private var hapticsEnabled = true
+    @AppStorage(RemotePreferences.deviceIcon) private var deviceIcon = "tv"
     @State private var trayOpen = false
     @State private var keyboardOpen = false
     @State private var touchStart: CGPoint?
@@ -26,6 +27,20 @@ struct RemoteView: View {
                     Spacer().frame(height: 73 * scale)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                if trayOpen {
+                    Color.black.opacity(0.35)
+                        .ignoresSafeArea()
+                        .transition(.opacity)
+                        .onTapGesture {
+                            withAnimation(.spring(response: 0.2, dampingFraction: 0.78)) {
+                                trayOpen = false
+                            }
+                        }
+                    secondaryTray
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .padding(.bottom, (73 + 214 + 38) * scale)
+                        .transition(.scale(scale: 0.88, anchor: .bottom).combined(with: .opacity))
+                }
             }
             .frame(width: canvasWidth, height: canvasHeight)
             .ignoresSafeArea(.all)
@@ -33,11 +48,6 @@ struct RemoteView: View {
         .statusBarHidden(true)
         .sheet(isPresented: Binding(get: { remote.selectedTelevision == nil }, set: { _ in })) {
             TVPicker(remote: remote)
-        }
-        .sheet(isPresented: $trayOpen) {
-            secondaryTray
-                .presentationDetents([.height(230)])
-                .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $keyboardOpen) {
             KeyboardInputView(remote: remote)
@@ -49,12 +59,12 @@ struct RemoteView: View {
 
     private func header(scale: CGFloat) -> some View {
         HStack(spacing: 25 * scale) {
-            Button { press(.mute) } label: { Image(systemName: "speaker.slash").font(.system(size: 36 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).topRemotePlastic(Circle()) }.buttonStyle(.plain).holdable(.mute, remote: remote)
+            Image(systemName: "speaker.slash").font(.system(size: 36 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).topRemotePlastic(Circle()).contentShape(Circle()).holdable(.mute, remote: remote).accessibilityLabel("Mute").accessibilityAddTraits(.isButton).accessibilityAction { press(.mute) }
             Button { remote.disconnect(); remote.selectedTelevision = nil } label: {
-                    HStack(spacing: 11 * scale) { Text(remote.selectedTelevision?.name ?? "Choose a TV").font(.system(size: 31 * scale, weight: .semibold)).foregroundStyle(.white); Image(systemName: "chevron.right").font(.system(size: 28 * scale, weight: .regular)) }
+                    HStack(spacing: 11 * scale) { Image(systemName: deviceIcon).font(.system(size: 28 * scale, weight: .regular)); Text(remote.selectedTelevision?.name ?? "Choose a TV").font(.system(size: 31 * scale, weight: .semibold)).foregroundStyle(.white); Image(systemName: "chevron.right").font(.system(size: 28 * scale, weight: .regular)) }
                     .frame(width: 313 * scale, height: 87 * scale).topRemotePlastic(Capsule())
             }.buttonStyle(.plain)
-            Button { press(.power) } label: { Image(systemName: "power").font(.system(size: 38 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).topRemotePlastic(Circle()) }.buttonStyle(.plain).holdable(.power, remote: remote)
+            Image(systemName: "power").font(.system(size: 38 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).topRemotePlastic(Circle()).contentShape(Circle()).holdable(.power, remote: remote).accessibilityLabel("Power").accessibilityAddTraits(.isButton).accessibilityAction { press(.power) }
         }
         .foregroundStyle(Color.white.opacity(0.56))
     }
@@ -70,18 +80,6 @@ struct RemoteView: View {
             .gesture(DragGesture(minimumDistance: 0).onChanged { value in
                 if touchStart == nil {
                     touchStart = value.startLocation
-                    let x = value.startLocation.x / max(539 * scale, 1)
-                    let y = value.startLocation.y / max(728 * scale, 1)
-                    let edgeCommand: RemoteCommand? =
-                        y < 0.18 ? .up :
-                        y > 0.82 ? .down :
-                        x < 0.18 ? .left :
-                        x > 0.82 ? .right : nil
-                    if let edgeCommand {
-                        heldCommand = edgeCommand
-                        if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
-                        remote.begin(edgeCommand)
-                    }
                 }
                 let start = touchStart ?? value.startLocation
                 let dx = value.location.x - start.x
@@ -114,39 +112,177 @@ struct RemoteView: View {
     }
 
     private func bottomControls(scale: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 51 * scale) {
-            Button { press(.playPause) } label: { Image(systemName: "playpause").font(.system(size: 39 * scale, weight: .regular)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain).holdable(.playPause, remote: remote)
-            ZStack {
-                Button { press(.back) } label: { Image(systemName: "chevron.left").font(.system(size: 56 * scale, weight: .regular)).frame(width: 174 * scale, height: 174 * scale).glassCircle() }.buttonStyle(.plain).holdable(.back, remote: remote)
-                Button { trayOpen = true } label: { Image(systemName: "ellipsis").font(.system(size: 22 * scale, weight: .medium)).frame(width: 60 * scale, height: 44 * scale).foregroundStyle(Color.white.opacity(0.68)).glassCapsule() }.buttonStyle(.plain).offset(y: -120 * scale).accessibilityLabel("More controls").accessibilityHint("Show more remote controls")
+        HStack(alignment: .center, spacing: 36 * scale) {
+            VStack(spacing: 22 * scale) {
+                Image(systemName: "tv")
+                    .font(.system(size: 36 * scale, weight: .regular))
+                    .frame(width: 96 * scale, height: 96 * scale)
+                    .glassCircle()
+                    .contentShape(Circle())
+                    .holdable(.tv, remote: remote)
+                    .accessibilityLabel("TV")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { press(.tv) }
+                Image(systemName: "playpause")
+                    .font(.system(size: 36 * scale, weight: .regular))
+                    .frame(width: 96 * scale, height: 96 * scale)
+                    .glassCircle()
+                    .contentShape(Circle())
+                    .holdable(.playPause, remote: remote)
+                    .accessibilityLabel("Play or Pause")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { press(.playPause) }
             }
-            Button { press(.tv) } label: { Image(systemName: "tv").font(.system(size: 39 * scale, weight: .regular)).frame(width: 133 * scale, height: 133 * scale).glassCircle() }.buttonStyle(.plain).holdable(.tv, remote: remote)
+            ZStack {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 56 * scale, weight: .regular))
+                    .frame(width: 190 * scale, height: 190 * scale)
+                    .glassCircle()
+                    .contentShape(Circle())
+                    .holdable(.back, remote: remote)
+                    .accessibilityLabel("Back")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { press(.back) }
+                Button {
+                    withAnimation(.spring(response: 0.2, dampingFraction: 0.78)) {
+                        trayOpen.toggle()
+                    }
+                } label: { Image(systemName: "ellipsis").font(.system(size: 22 * scale, weight: .medium)).frame(width: 60 * scale, height: 44 * scale).foregroundStyle(Color.white.opacity(0.68)).glassCapsule() }.buttonStyle(.plain).offset(y: -120 * scale).accessibilityLabel("More controls").accessibilityHint("Show more remote controls")
+            }
+            VolumeRocker(scale: scale, remote: remote)
         }
         .frame(maxWidth: .infinity)
         .foregroundStyle(.secondary)
     }
 
     private var secondaryTray: some View {
-        VStack(spacing: 16) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
-                trayAction("line.3.horizontal", .menu, "Menu"); trayAction("backward.fill", .rewind, "Rewind"); trayAction("forward.fill", .fastForward, "Fast forward")
-                trayAction("minus", .volumeDown, "Volume down"); trayAction("rectangle.on.rectangle", .input, "Input"); trayAction("plus", .volumeUp, "Volume up")
+        VStack(spacing: 12) {
+            HStack(spacing: 10) {
+                trayAction("backward.fill", .rewind, "Rewind")
+                trayAction("forward.fill", .fastForward, "Fast forward")
             }
-            Button { keyboardOpen = true; trayOpen = false } label: {
-                Label("Keyboard", systemImage: "keyboard")
-                    .frame(maxWidth: .infinity, minHeight: 44)
+            Button {
+                withAnimation(.spring(response: 0.2, dampingFraction: 0.78)) {
+                    trayOpen = false
+                }
+                keyboardOpen = true
+            } label: {
+                Image(systemName: "keyboard")
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.85))
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .glassCapsule()
             }
-            .buttonStyle(.glass)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Keyboard")
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 20)
-        .padding(.bottom, 14)
-        .frame(maxWidth: .infinity)
-        .background(.regularMaterial)
+        .padding(14)
+        .frame(width: 220)
+        .background(
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .fill(Color.clear)
+                .glassEffect(.regular.tint(.black.opacity(0.45)), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.075), lineWidth: 0.7)
+        )
     }
 
     private func trayAction(_ icon: String, _ command: RemoteCommand, _ label: String) -> some View { TrayHoldButton(icon: icon, command: command, label: label, remote: remote) }
     private func press(_ command: RemoteCommand) { if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }; remote.send(command) }
+}
+
+private struct VolumeRocker: View {
+    let scale: CGFloat
+    @ObservedObject var remote: RemoteStore
+    @AppStorage(RemotePreferences.hapticsEnabled) private var hapticsEnabled = true
+    @State private var heldCommand: RemoteCommand?
+    @State private var touchStartY: CGFloat?
+    @State private var dragOffset: CGFloat = 0
+
+    private var width: CGFloat { 96 * scale }
+    private var height: CGFloat { 214 * scale }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Image(systemName: "chevron.up")
+                .font(.system(size: 26 * scale, weight: .semibold))
+                .foregroundStyle(heldCommand == .volumeUp ? Color.white : Color.white.opacity(0.65))
+                .scaleEffect(heldCommand == .volumeUp ? 1.18 : 1.0)
+                .padding(.top, 28 * scale)
+            Spacer()
+            Text("VOL")
+                .font(.system(size: 20 * scale, weight: .semibold, design: .rounded))
+                .tracking(1.2 * scale)
+                .foregroundStyle(heldCommand != nil ? Color.white : Color.white.opacity(0.75))
+            Spacer()
+            Image(systemName: "chevron.down")
+                .font(.system(size: 26 * scale, weight: .semibold))
+                .foregroundStyle(heldCommand == .volumeDown ? Color.white : Color.white.opacity(0.65))
+                .scaleEffect(heldCommand == .volumeDown ? 1.18 : 1.0)
+                .padding(.bottom, 28 * scale)
+        }
+        .frame(width: width, height: height)
+        .glassCapsule()
+        .contentShape(Capsule())
+        .offset(y: dragOffset)
+        .scaleEffect(heldCommand != nil ? 0.98 : 1.0)
+        .animation(.spring(response: 0.22, dampingFraction: 0.65), value: heldCommand)
+        .animation(.spring(response: 0.22, dampingFraction: 0.7), value: dragOffset)
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { value in
+                    if touchStartY == nil {
+                        touchStartY = value.startLocation.y
+                        let initial: RemoteCommand = value.startLocation.y < height / 2 ? .volumeUp : .volumeDown
+                        heldCommand = initial
+                        if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                        remote.begin(initial)
+                    }
+                    let startY = touchStartY ?? value.startLocation.y
+                    let dy = value.location.y - startY
+                    dragOffset = max(-14 * scale, min(14 * scale, dy * 0.28))
+
+                    guard abs(dy) >= 16 * scale else { return }
+                    let slideCommand: RemoteCommand = dy < 0 ? .volumeUp : .volumeDown
+                    if heldCommand != slideCommand {
+                        if let previous = heldCommand { remote.end(previous) }
+                        heldCommand = slideCommand
+                        if hapticsEnabled { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+                        remote.begin(slideCommand)
+                    }
+                }
+                .onEnded { _ in
+                    finishPress()
+                }
+        )
+        .onDisappear { finishPress() }
+        .accessibilityElement()
+        .accessibilityLabel("Volume")
+        .accessibilityHint("Tap, hold, or slide up and down to adjust volume")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment:
+                if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                remote.send(.volumeUp)
+            case .decrement:
+                if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                remote.send(.volumeDown)
+            @unknown default:
+                break
+            }
+        }
+    }
+
+    private func finishPress() {
+        if let current = heldCommand {
+            remote.end(current)
+        }
+        heldCommand = nil
+        touchStartY = nil
+        dragOffset = 0
+    }
 }
 
 private struct TrayHoldButton: View {
@@ -154,22 +290,27 @@ private struct TrayHoldButton: View {
     let command: RemoteCommand
     let label: String
     @ObservedObject var remote: RemoteStore
-    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+    @AppStorage(RemotePreferences.hapticsEnabled) private var hapticsEnabled = true
     @State private var isPressing = false
+    @State private var hapticTask: Task<Void, Never>?
 
     var body: some View {
         Image(systemName: icon)
-            .frame(minWidth: 44, minHeight: 44)
+            .font(.system(size: 24, weight: .medium))
+            .foregroundStyle(isPressing ? Color.white : Color.white.opacity(0.82))
+            .frame(minWidth: 44, minHeight: 56)
             .frame(maxWidth: .infinity)
-            .glassEffect(.regular.interactive(), in: Capsule())
+            .glassCapsule()
             .contentShape(Capsule())
+            .scaleEffect(isPressing ? 0.95 : 1.0)
+            .animation(.spring(response: 0.18, dampingFraction: 0.7), value: isPressing)
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { _ in
                         guard !isPressing else { return }
                         isPressing = true
-                        if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
                         remote.begin(command)
+                        startHapticPulse()
                     }
                     .onEnded { _ in
                         finishPress()
@@ -182,7 +323,22 @@ private struct TrayHoldButton: View {
             .accessibilityAction { remote.send(command) }
     }
 
+    private func startHapticPulse() {
+        hapticTask?.cancel()
+        guard hapticsEnabled else { return }
+        hapticTask = Task {
+            let generator = UIImpactFeedbackGenerator(style: .light)
+            generator.prepare()
+            while !Task.isCancelled && isPressing {
+                generator.impactOccurred()
+                try? await Task.sleep(for: .milliseconds(180))
+            }
+        }
+    }
+
     private func finishPress() {
+        hapticTask?.cancel()
+        hapticTask = nil
         guard isPressing else { return }
         isPressing = false
         remote.end(command)
@@ -341,6 +497,7 @@ private struct SettingsView: View {
     @AppStorage(RemotePreferences.hapticsEnabled) private var hapticsEnabled = true
     @AppStorage(RemotePreferences.reconnectOnReturn) private var reconnectOnReturn = true
     @AppStorage(RemotePreferences.liveKeyboard) private var liveKeyboard = true
+    @AppStorage(RemotePreferences.deviceIcon) private var deviceIcon = "tv"
     @State private var showingForgetConfirmation = false
 
     var body: some View {
@@ -349,6 +506,11 @@ private struct SettingsView: View {
                 Toggle("Haptics", isOn: $hapticsEnabled)
                 Toggle("Reconnect when returning", isOn: $reconnectOnReturn)
                 Toggle("Live keyboard input", isOn: $liveKeyboard)
+                Picker("Device icon", selection: $deviceIcon) {
+                    ForEach(DeviceIconOption.allCases) { option in
+                        Label(option.title, systemImage: option.rawValue).tag(option.rawValue)
+                    }
+                }
             } header: {
                 Text("Remote")
             } footer: {
@@ -487,13 +649,36 @@ private enum RemotePreferences {
     static let hapticsEnabled = "hapticsEnabled"
     static let reconnectOnReturn = "reconnectOnReturn"
     static let liveKeyboard = "liveKeyboard"
+    static let deviceIcon = "deviceIcon"
+}
+
+private enum DeviceIconOption: String, CaseIterable, Identifiable {
+    case tv = "tv"
+    case tvFill = "tv.fill"
+    case playTV = "play.tv"
+    case appleTV = "appletv"
+    case appleTVFill = "appletv.fill"
+    case appleTVRemote = "appletvremote.gen4"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .tv: "TV"
+        case .tvFill: "TV (Filled)"
+        case .playTV: "Play TV"
+        case .appleTV: "Apple TV"
+        case .appleTVFill: "Apple TV (Filled)"
+        case .appleTVRemote: "Apple TV Remote"
+        }
+    }
 }
 
 private extension View {
     func holdable(_ command: RemoteCommand, remote: RemoteStore) -> some View {
         onLongPressGesture(minimumDuration: 0.25, maximumDistance: 30, pressing: { isPressing in
             if isPressing {
-                if UserDefaults.standard.bool(forKey: "hapticsEnabled") || UserDefaults.standard.object(forKey: "hapticsEnabled") == nil {
+                if UserDefaults.standard.bool(forKey: RemotePreferences.hapticsEnabled) || UserDefaults.standard.object(forKey: RemotePreferences.hapticsEnabled) == nil {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 }
                 remote.begin(command)

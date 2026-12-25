@@ -8,7 +8,9 @@ struct RemoteView: View {
     @State private var trayOpen = false
     @State private var keyboardOpen = false
     @State private var touchStart: CGPoint?
+    @State private var lastSwipeLocation: CGPoint?
     @State private var heldCommand: RemoteCommand?
+    @State private var edgeHoldTask: Task<Void, Never>?
 
     var body: some View {
         GeometryReader { proxy in
@@ -22,7 +24,9 @@ struct RemoteView: View {
                     header(scale: scale)
                     Spacer().frame(height: 50 * scale)
                     touchpad(scale: scale)
-                    Spacer().frame(height: 70 * scale)
+                    Spacer().frame(height: 16 * scale)
+                    trayToggleButton(scale: scale)
+                    Spacer().frame(height: 16 * scale)
                     bottomControls(scale: scale)
                     Spacer().frame(height: 73 * scale)
                 }
@@ -32,14 +36,14 @@ struct RemoteView: View {
                         .ignoresSafeArea()
                         .transition(.opacity)
                         .onTapGesture {
-                            withAnimation(.spring(response: 0.2, dampingFraction: 0.78)) {
+                            withAnimation(.easeOut(duration: 0.16)) {
                                 trayOpen = false
                             }
                         }
                     secondaryTray
+                        .transition(.scale(scale: 0.92, anchor: .bottom).combined(with: .opacity))
+                        .padding(.bottom, (73 + 228 + 70) * scale)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        .padding(.bottom, (73 + 214 + 38) * scale)
-                        .transition(.scale(scale: 0.88, anchor: .bottom).combined(with: .opacity))
                 }
             }
             .frame(width: canvasWidth, height: canvasHeight)
@@ -80,11 +84,32 @@ struct RemoteView: View {
             .gesture(DragGesture(minimumDistance: 0).onChanged { value in
                 if touchStart == nil {
                     touchStart = value.startLocation
+                    lastSwipeLocation = value.startLocation
+                    let x = value.startLocation.x / max(539 * scale, 1)
+                    let y = value.startLocation.y / max(728 * scale, 1)
+                    let edgeCommand: RemoteCommand? =
+                        y < 0.18 ? .up :
+                        y > 0.82 ? .down :
+                        x < 0.18 ? .left :
+                        x > 0.82 ? .right : nil
+                    if let edgeCommand {
+                        edgeHoldTask?.cancel()
+                        edgeHoldTask = Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(150))
+                            guard !Task.isCancelled, heldCommand == nil, touchStart != nil else { return }
+                            heldCommand = edgeCommand
+                            if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                            remote.begin(edgeCommand)
+                        }
+                    }
                 }
-                let start = touchStart ?? value.startLocation
-                let dx = value.location.x - start.x
-                let dy = value.location.y - start.y
-                guard heldCommand == nil, max(abs(dx), abs(dy)) >= 18 else { return }
+                let anchor = lastSwipeLocation ?? value.startLocation
+                let dx = value.location.x - anchor.x
+                let dy = value.location.y - anchor.y
+                guard max(abs(dx), abs(dy)) >= 18 else { return }
+                edgeHoldTask?.cancel()
+                edgeHoldTask = nil
+                lastSwipeLocation = value.location
                 let command: RemoteCommand = abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)
                 if heldCommand != command {
                     if let heldCommand { remote.end(heldCommand) }
@@ -93,6 +118,8 @@ struct RemoteView: View {
                     remote.begin(command)
                 }
             }.onEnded { value in
+                edgeHoldTask?.cancel()
+                edgeHoldTask = nil
                 let start = touchStart ?? value.startLocation
                 let dx = value.location.x - start.x
                 let dy = value.location.y - start.y
@@ -105,18 +132,42 @@ struct RemoteView: View {
                 }
                 heldCommand = nil
                 touchStart = nil
+                lastSwipeLocation = nil
             })
             .accessibilityLabel("TV touchpad")
             .accessibilityHint("Swipe to navigate or tap to select")
             .frame(width: 539 * scale, height: 728 * scale)
     }
 
+    private func trayToggleButton(scale: CGFloat) -> some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.16)) {
+                trayOpen.toggle()
+            }
+        } label: {
+            HStack(spacing: 7 * scale) {
+                Image(systemName: trayOpen ? "xmark" : "keyboard")
+                    .font(.system(size: 18 * scale, weight: .medium))
+                Text(trayOpen ? "Close" : "More")
+                    .font(.system(size: 18 * scale, weight: .medium))
+            }
+            .foregroundStyle(trayOpen ? Color.white : Color.white.opacity(0.68))
+            .padding(.horizontal, 18 * scale)
+            .frame(height: 38 * scale)
+            .glassCapsule()
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(trayOpen ? "Close controls" : "More controls")
+        .accessibilityHint("Show playback and keyboard controls")
+    }
+
     private func bottomControls(scale: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 36 * scale) {
-            VStack(spacing: 22 * scale) {
+        HStack(alignment: .center, spacing: 51 * scale) {
+            VStack(spacing: 20 * scale) {
                 Image(systemName: "tv")
-                    .font(.system(size: 36 * scale, weight: .regular))
-                    .frame(width: 96 * scale, height: 96 * scale)
+                    .font(.system(size: 38 * scale, weight: .regular))
+                    .frame(width: 104 * scale, height: 104 * scale)
                     .glassCircle()
                     .contentShape(Circle())
                     .holdable(.tv, remote: remote)
@@ -124,8 +175,8 @@ struct RemoteView: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { press(.tv) }
                 Image(systemName: "playpause")
-                    .font(.system(size: 36 * scale, weight: .regular))
-                    .frame(width: 96 * scale, height: 96 * scale)
+                    .font(.system(size: 38 * scale, weight: .regular))
+                    .frame(width: 104 * scale, height: 104 * scale)
                     .glassCircle()
                     .contentShape(Circle())
                     .holdable(.playPause, remote: remote)
@@ -133,25 +184,18 @@ struct RemoteView: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { press(.playPause) }
             }
-            ZStack {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 56 * scale, weight: .regular))
-                    .frame(width: 190 * scale, height: 190 * scale)
-                    .glassCircle()
-                    .contentShape(Circle())
-                    .holdable(.back, remote: remote)
-                    .accessibilityLabel("Back")
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { press(.back) }
-                Button {
-                    withAnimation(.spring(response: 0.2, dampingFraction: 0.78)) {
-                        trayOpen.toggle()
-                    }
-                } label: { Image(systemName: "ellipsis").font(.system(size: 22 * scale, weight: .medium)).frame(width: 60 * scale, height: 44 * scale).foregroundStyle(Color.white.opacity(0.68)).glassCapsule() }.buttonStyle(.plain).offset(y: -120 * scale).accessibilityLabel("More controls").accessibilityHint("Show more remote controls")
-            }
+            Image(systemName: "chevron.left")
+                .font(.system(size: 62 * scale, weight: .regular))
+                .frame(width: 228 * scale, height: 228 * scale)
+                .glassCircle()
+                .contentShape(Circle())
+                .holdable(.back, remote: remote)
+                .accessibilityLabel("Back")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { press(.back) }
             VolumeRocker(scale: scale, remote: remote)
         }
-        .frame(maxWidth: .infinity)
+        .frame(width: 539 * scale)
         .foregroundStyle(.secondary)
     }
 
@@ -162,16 +206,16 @@ struct RemoteView: View {
                 trayAction("forward.fill", .fastForward, "Fast forward")
             }
             Button {
-                withAnimation(.spring(response: 0.2, dampingFraction: 0.78)) {
-                    trayOpen = false
-                }
+                trayOpen = false
                 keyboardOpen = true
             } label: {
                 Image(systemName: "keyboard")
                     .font(.system(size: 22, weight: .medium))
                     .foregroundStyle(Color.white.opacity(0.85))
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .glassCapsule()
+                    .background(Capsule().fill(Color.white.opacity(0.08)))
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.075), lineWidth: 0.7))
+                    .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Keyboard")
@@ -201,8 +245,8 @@ private struct VolumeRocker: View {
     @State private var touchStartY: CGFloat?
     @State private var dragOffset: CGFloat = 0
 
-    private var width: CGFloat { 96 * scale }
-    private var height: CGFloat { 214 * scale }
+    private var width: CGFloat { 104 * scale }
+    private var height: CGFloat { 228 * scale }
 
     var body: some View {
         VStack(spacing: 0) {

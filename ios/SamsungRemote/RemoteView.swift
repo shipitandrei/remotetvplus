@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import PhotosUI
+import UniformTypeIdentifiers
 
 struct RemoteView: View {
     @ObservedObject var remote: RemoteStore
@@ -19,6 +20,11 @@ struct RemoteView: View {
     @AppStorage(RemotePreferences.trackpadOpacity) private var trackpadOpacity = 1.0
     @AppStorage(RemotePreferences.trackpadThemeFollowsOpacity) private var trackpadThemeFollowsOpacity = false
     @AppStorage(RemotePreferences.blurBehindTrackpad) private var blurBehindTrackpad = true
+    @AppStorage(RemotePreferences.airMouseFeatureEnabled) private var airMouseFeatureEnabled = false
+    @AppStorage(RemotePreferences.airMouseSensitivity) private var airMouseSensitivity = 1.0
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var airMouse = AirMouseController()
+    @State private var airMouseActive = false
     @State private var wallpaperImage: UIImage? = BackgroundWallpaperStore.loadImage()
     @State private var trayOpen = false
     @State private var keyboardOpen = false
@@ -85,6 +91,31 @@ struct RemoteView: View {
                 .presentationDragIndicator(.visible)
         }
         .task { await remote.connectToSavedTelevisionIfPossible() }
+        .onAppear {
+            airMouse.configure(sensitivity: airMouseSensitivity) { dx, dy in
+                remote.moveCursor(dx: dx, dy: dy)
+            }
+        }
+        .onChange(of: airMouseSensitivity) { _, value in
+            airMouse.updateSensitivity(value)
+        }
+        .onChange(of: airMouseFeatureEnabled) { _, enabled in
+            if !enabled && airMouseActive {
+                airMouseActive = false
+                airMouse.stop()
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard airMouseActive else { return }
+            if phase == .active {
+                airMouse.resume()
+            } else {
+                airMouse.pause()
+            }
+        }
+        .onDisappear {
+            airMouse.stop()
+        }
     }
 
     private func header(scale: CGFloat) -> some View {
@@ -133,6 +164,45 @@ struct RemoteView: View {
             }
             .onChange(of: wallpaperVersion) { _, _ in
                 wallpaperImage = BackgroundWallpaperStore.loadImage()
+            }
+            .overlay {
+                if airMouseFeatureEnabled && airMouseActive {
+                    AirMouseTouchOverlay(
+                        onLeftClick: {
+                            if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                            remote.mouseClick(right: false)
+                        },
+                        onRightClick: {
+                            if hapticsEnabled { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+                            remote.mouseClick(right: true)
+                        },
+                        onScroll: { dx, dy in
+                            remote.scrollWheel(dx: dx, dy: dy)
+                        }
+                    )
+                    .overlay(alignment: .topTrailing) {
+                        HStack(spacing: 8 * scale) {
+                            Image(systemName: "cursorarrow.motionlines")
+                                .font(.system(size: 18 * scale, weight: .medium))
+                                .foregroundStyle(Color.white.opacity(0.75))
+                                .frame(width: 36 * scale, height: 36 * scale)
+                                .background(Circle().fill(Color.black.opacity(0.45)))
+                            Button {
+                                if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                                airMouse.recenter()
+                            } label: {
+                                Image(systemName: "scope")
+                                    .font(.system(size: 18 * scale, weight: .medium))
+                                    .foregroundStyle(Color.white.opacity(0.9))
+                                    .frame(width: 36 * scale, height: 36 * scale)
+                                    .background(Circle().fill(Color.black.opacity(0.45)))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Re-center air mouse")
+                        }
+                        .padding(18 * scale)
+                    }
+                }
             }
             .gesture(DragGesture(minimumDistance: 0).onChanged { value in
                 if touchStart == nil {
@@ -272,6 +342,31 @@ struct RemoteView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Keyboard")
+            if airMouseFeatureEnabled {
+                Button {
+                    airMouseActive.toggle()
+                    if airMouseActive {
+                        airMouse.start()
+                    } else {
+                        airMouse.stop()
+                    }
+                    trayOpen = false
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "cursorarrow.motionlines")
+                            .font(.system(size: 19, weight: .medium))
+                        Text(airMouseActive ? "Exit Air Mouse" : "Air Mouse")
+                            .font(.system(size: 16, weight: .medium))
+                    }
+                    .foregroundStyle(airMouseActive ? Color.black : Color.white.opacity(0.85))
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .background(Capsule().fill(airMouseActive ? Color.white : Color.white.opacity(0.08)))
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.075), lineWidth: 0.7))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(airMouseActive ? "Exit Air Mouse" : "Air Mouse")
+            }
         }
         .padding(14)
         .frame(width: 220)
@@ -594,6 +689,8 @@ private struct SettingsView: View {
     @AppStorage(RemotePreferences.hapticsEnabled) private var hapticsEnabled = true
     @AppStorage(RemotePreferences.reconnectOnReturn) private var reconnectOnReturn = true
     @AppStorage(RemotePreferences.liveKeyboard) private var liveKeyboard = true
+    @AppStorage(RemotePreferences.airMouseFeatureEnabled) private var airMouseFeatureEnabled = false
+    @AppStorage(RemotePreferences.airMouseSensitivity) private var airMouseSensitivity = 1.0
     @AppStorage(RemotePreferences.deviceIcon) private var deviceIcon = "tv"
     @AppStorage(RemotePreferences.trackpadThemeScale) private var trackpadThemeScale = 1.0
     @AppStorage(RemotePreferences.trackpadThemeOffsetX) private var trackpadThemeOffsetX = 0.0
@@ -601,6 +698,7 @@ private struct SettingsView: View {
     @AppStorage(RemotePreferences.trackpadThemeVersion) private var trackpadThemeVersion = 0
     @State private var selectedThemeItem: PhotosPickerItem?
     @State private var themeImage: UIImage? = TrackpadThemeStore.loadImage()
+    @State private var showThemeEditor = false
     @AppStorage(RemotePreferences.wallpaperScale) private var wallpaperScale = 1.0
     @AppStorage(RemotePreferences.wallpaperOffsetX) private var wallpaperOffsetX = 0.0
     @AppStorage(RemotePreferences.wallpaperOffsetY) private var wallpaperOffsetY = 0.0
@@ -611,6 +709,13 @@ private struct SettingsView: View {
     @AppStorage(RemotePreferences.blurBehindTrackpad) private var blurBehindTrackpad = true
     @State private var selectedWallpaperItem: PhotosPickerItem?
     @State private var wallpaperImage: UIImage? = BackgroundWallpaperStore.loadImage()
+    @State private var showWallpaperEditor = false
+    @State private var showThemeExporter = false
+    @State private var showThemeImporter = false
+    @State private var showThemeNamePrompt = false
+    @State private var exportThemeName = "My Theme"
+    @State private var exportDocument: TVThemeDocument?
+    @State private var themeAlertMessage: String?
     @State private var showingForgetConfirmation = false
 
     var body: some View {
@@ -619,6 +724,19 @@ private struct SettingsView: View {
                 Toggle("Haptics", isOn: $hapticsEnabled)
                 Toggle("Reconnect when returning", isOn: $reconnectOnReturn)
                 Toggle("Live keyboard input", isOn: $liveKeyboard)
+                Toggle("Air Mouse (experimental)", isOn: $airMouseFeatureEnabled)
+                if airMouseFeatureEnabled {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("Air Mouse sensitivity")
+                            Spacer()
+                            Text(String(format: "%.1f×", airMouseSensitivity))
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                        Slider(value: $airMouseSensitivity, in: 0.3...2.5)
+                    }
+                }
                 Picker("Device icon", selection: $deviceIcon) {
                     ForEach(DeviceIconOption.allCases) { option in
                         Label(option.title, systemImage: option.rawValue).tag(option.rawValue)
@@ -631,16 +749,27 @@ private struct SettingsView: View {
             }
             Section {
                 PhotosPicker(selection: $selectedThemeItem, matching: .images, photoLibrary: .shared()) {
-                    Label(themeImage == nil ? "Import image" : "Replace image", systemImage: "photo.on.rectangle")
+                    HStack(spacing: 12) {
+                        if let themeImage {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(Color(red: 0.105, green: 0.105, blue: 0.115))
+                                .overlay {
+                                    Image(uiImage: themeImage)
+                                        .resizable()
+                                        .scaledToFill()
+                                }
+                                .frame(width: 34, height: 46)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        } else {
+                            Image(systemName: "photo.on.rectangle")
+                                .frame(width: 34)
+                        }
+                        Text(themeImage == nil ? "Import trackpad image" : "Replace trackpad image")
+                    }
                 }
                 if let themeImage {
-                    NavigationLink {
-                        TrackpadThemeEditorView(
-                            image: themeImage,
-                            scale: $trackpadThemeScale,
-                            offsetX: $trackpadThemeOffsetX,
-                            offsetY: $trackpadThemeOffsetY
-                        )
+                    Button {
+                        showThemeEditor = true
                     } label: {
                         Label("Position & crop", systemImage: "crop")
                     }
@@ -656,21 +785,57 @@ private struct SettingsView: View {
             } header: {
                 Text("Trackpad theme")
             } footer: {
-                Text("Transparent PNGs keep the classic gray trackpad behind them.")
+                Text("Layers directly on the trackpad. Transparent PNGs keep the classic gray behind them.")
+            }
+            .onChange(of: selectedThemeItem) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self),
+                       let image = UIImage(data: data) {
+                        TrackpadThemeStore.saveImage(image)
+                        await MainActor.run {
+                            self.themeImage = image
+                            trackpadThemeScale = 1.0
+                            trackpadThemeOffsetX = 0.0
+                            trackpadThemeOffsetY = 0.0
+                            trackpadThemeVersion += 1
+                            selectedThemeItem = nil
+                            showThemeEditor = true
+                        }
+                    }
+                }
+            }
+            .sheet(isPresented: $showThemeEditor) {
+                if let themeImage {
+                    NavigationStack {
+                        TrackpadThemeEditorView(
+                            image: themeImage,
+                            scale: $trackpadThemeScale,
+                            offsetX: $trackpadThemeOffsetX,
+                            offsetY: $trackpadThemeOffsetY
+                        )
+                    }
+                }
             }
             Section {
                 PhotosPicker(selection: $selectedWallpaperItem, matching: .images, photoLibrary: .shared()) {
-                    Label(wallpaperImage == nil ? "Import wallpaper" : "Replace wallpaper", systemImage: "photo")
+                    HStack(spacing: 12) {
+                        if let wallpaperImage {
+                            Image(uiImage: wallpaperImage)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 34, height: 46)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        } else {
+                            Image(systemName: "photo")
+                                .frame(width: 34)
+                        }
+                        Text(wallpaperImage == nil ? "Import wallpaper" : "Replace wallpaper")
+                    }
                 }
                 if let wallpaperImage {
-                    NavigationLink {
-                        BackgroundWallpaperEditorView(
-                            image: wallpaperImage,
-                            scale: $wallpaperScale,
-                            offsetX: $wallpaperOffsetX,
-                            offsetY: $wallpaperOffsetY,
-                            blur: $wallpaperBlur
-                        )
+                    Button {
+                        showWallpaperEditor = true
                     } label: {
                         Label("Position & crop", systemImage: "crop")
                     }
@@ -708,6 +873,8 @@ private struct SettingsView: View {
                 Toggle("Blur behind trackpad", isOn: $blurBehindTrackpad)
             } header: {
                 Text("Wallpaper")
+            } footer: {
+                Text("Trackpad opacity only changes the gray trackpad unless you enable the toggle above.")
             }
             .onChange(of: selectedWallpaperItem) { _, item in
                 guard let item else { return }
@@ -722,26 +889,131 @@ private struct SettingsView: View {
                             wallpaperOffsetY = 0.0
                             wallpaperVersion += 1
                             selectedWallpaperItem = nil
+                            showWallpaperEditor = true
                         }
                     }
                 }
             }
-            .onChange(of: selectedThemeItem) { _, item in
-                guard let item else { return }
-                Task {
-                    if let data = try? await item.loadTransferable(type: Data.self),
-                       let image = UIImage(data: data) {
-                        TrackpadThemeStore.saveImage(image)
-                        await MainActor.run {
-                            self.themeImage = image
-                            trackpadThemeScale = 1.0
-                            trackpadThemeOffsetX = 0.0
-                            trackpadThemeOffsetY = 0.0
-                            trackpadThemeVersion += 1
-                            selectedThemeItem = nil
-                        }
+            .sheet(isPresented: $showWallpaperEditor) {
+                if let wallpaperImage {
+                    NavigationStack {
+                        BackgroundWallpaperEditorView(
+                            image: wallpaperImage,
+                            scale: $wallpaperScale,
+                            offsetX: $wallpaperOffsetX,
+                            offsetY: $wallpaperOffsetY,
+                            blur: $wallpaperBlur
+                        )
                     }
                 }
+            }
+            Section {
+                Button {
+                    showThemeNamePrompt = true
+                } label: {
+                    Label("Export theme (.tvthm)", systemImage: "square.and.arrow.up")
+                }
+                .alert("Theme name", isPresented: $showThemeNamePrompt) {
+                    TextField("Theme name", text: $exportThemeName)
+                    Button("Export") {
+                        let bundle = TVThemeBundle(
+                            version: 1,
+                            deviceIcon: deviceIcon,
+                            trackpadOpacity: trackpadOpacity,
+                            trackpadThemeFollowsOpacity: trackpadThemeFollowsOpacity,
+                            blurBehindTrackpad: blurBehindTrackpad,
+                            trackpadThemeScale: trackpadThemeScale,
+                            trackpadThemeOffsetX: trackpadThemeOffsetX,
+                            trackpadThemeOffsetY: trackpadThemeOffsetY,
+                            trackpadThemePNG: TrackpadThemeStore.loadData(),
+                            wallpaperScale: wallpaperScale,
+                            wallpaperOffsetX: wallpaperOffsetX,
+                            wallpaperOffsetY: wallpaperOffsetY,
+                            wallpaperBlur: wallpaperBlur,
+                            wallpaperPNG: BackgroundWallpaperStore.loadData()
+                        )
+                        if let data = try? JSONEncoder().encode(bundle) {
+                            exportDocument = TVThemeDocument(data: data)
+                            showThemeExporter = true
+                        } else {
+                            themeAlertMessage = "Couldn't export the current theme."
+                        }
+                    }
+                    Button("Cancel", role: .cancel) { }
+                } message: {
+                    Text("Choose a file name for your .tvthm theme.")
+                }
+                Button {
+                    showThemeImporter = true
+                } label: {
+                    Label("Import theme (.tvthm)", systemImage: "square.and.arrow.down")
+                }
+            } header: {
+                Text("Theme file")
+            } footer: {
+                Text("Share or back up your trackpad theme, wallpaper, blur, opacity, and device icon as a .tvthm file.")
+            }
+            .fileExporter(
+                isPresented: $showThemeExporter,
+                document: exportDocument,
+                contentType: .tvthm,
+                defaultFilename: exportFilename
+            ) { result in
+                if case .failure = result {
+                    themeAlertMessage = "Couldn't save the .tvthm file."
+                }
+                exportDocument = nil
+            }
+            .fileImporter(
+                isPresented: $showThemeImporter,
+                allowedContentTypes: [.tvthm, .json, .data]
+            ) { result in
+                switch result {
+                case .success(let url):
+                    let accessing = url.startAccessingSecurityScopedResource()
+                    defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                    guard let data = try? Data(contentsOf: url),
+                          let bundle = try? JSONDecoder().decode(TVThemeBundle.self, from: data) else {
+                        themeAlertMessage = "That file isn't a valid .tvthm theme."
+                        return
+                    }
+                    deviceIcon = bundle.deviceIcon
+                    trackpadOpacity = bundle.trackpadOpacity
+                    trackpadThemeFollowsOpacity = bundle.trackpadThemeFollowsOpacity
+                    blurBehindTrackpad = bundle.blurBehindTrackpad
+                    trackpadThemeScale = bundle.trackpadThemeScale
+                    trackpadThemeOffsetX = bundle.trackpadThemeOffsetX
+                    trackpadThemeOffsetY = bundle.trackpadThemeOffsetY
+                    if let png = bundle.trackpadThemePNG, let img = UIImage(data: png) {
+                        TrackpadThemeStore.saveImage(img)
+                        self.themeImage = img
+                    } else {
+                        TrackpadThemeStore.clear()
+                        self.themeImage = nil
+                    }
+                    trackpadThemeVersion += 1
+
+                    wallpaperScale = bundle.wallpaperScale
+                    wallpaperOffsetX = bundle.wallpaperOffsetX
+                    wallpaperOffsetY = bundle.wallpaperOffsetY
+                    wallpaperBlur = bundle.wallpaperBlur
+                    if let png = bundle.wallpaperPNG, let img = UIImage(data: png) {
+                        BackgroundWallpaperStore.saveImage(img)
+                        self.wallpaperImage = img
+                    } else {
+                        BackgroundWallpaperStore.clear()
+                        self.wallpaperImage = nil
+                    }
+                    wallpaperVersion += 1
+                    themeAlertMessage = "Theme imported."
+                case .failure:
+                    themeAlertMessage = "Couldn't import the selected file."
+                }
+            }
+            .alert("Theme", isPresented: Binding(get: { themeAlertMessage != nil }, set: { if !$0 { themeAlertMessage = nil } })) {
+                Button("OK", role: .cancel) { themeAlertMessage = nil }
+            } message: {
+                Text(themeAlertMessage ?? "")
             }
             Section("Saved TV") {
                 if let television = remote.selectedTelevision ?? remote.savedTelevision {
@@ -772,6 +1044,14 @@ private struct SettingsView: View {
         } message: {
             Text("You'll need to pair with this TV again the next time you connect.")
         }
+    }
+
+    private var exportFilename: String {
+        let trimmed = exportThemeName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base = trimmed.isEmpty ? "RemoteTVPlus" : trimmed
+        let sanitized = base.replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+        return sanitized.lowercased().hasSuffix(".tvthm") ? sanitized : "\(sanitized).tvthm"
     }
 
     private var connectionStatus: String {
@@ -872,6 +1152,44 @@ private struct DeveloperCreditView: View {
     }
 }
 
+private extension UTType {
+    static let tvthm = UTType(exportedAs: "com.shipitandrei.remotetvplus.tvthm", conformingTo: .json)
+}
+
+private struct TVThemeBundle: Codable {
+    let version: Int
+    let deviceIcon: String
+    let trackpadOpacity: Double
+    let trackpadThemeFollowsOpacity: Bool
+    let blurBehindTrackpad: Bool
+    let trackpadThemeScale: Double
+    let trackpadThemeOffsetX: Double
+    let trackpadThemeOffsetY: Double
+    let trackpadThemePNG: Data?
+    let wallpaperScale: Double
+    let wallpaperOffsetX: Double
+    let wallpaperOffsetY: Double
+    let wallpaperBlur: Double
+    let wallpaperPNG: Data?
+}
+
+private struct TVThemeDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.tvthm, .json, .data] }
+    var data: Data
+
+    init(data: Data) {
+        self.data = data
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        self.data = configuration.file.regularFileContents ?? Data()
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
 private enum RemotePreferences {
     static let hapticsEnabled = "hapticsEnabled"
     static let reconnectOnReturn = "reconnectOnReturn"
@@ -889,6 +1207,85 @@ private enum RemotePreferences {
     static let trackpadOpacity = "trackpadOpacity"
     static let trackpadThemeFollowsOpacity = "trackpadThemeFollowsOpacity"
     static let blurBehindTrackpad = "blurBehindTrackpad"
+    static let airMouseFeatureEnabled = "airMouseFeatureEnabled"
+    static let airMouseSensitivity = "airMouseSensitivity"
+}
+
+private struct AirMouseTouchOverlay: UIViewRepresentable {
+    let onLeftClick: () -> Void
+    let onRightClick: () -> Void
+    let onScroll: (Int, Int) -> Void
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        view.isMultipleTouchEnabled = true
+
+        let singleTap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleSingleTap))
+        singleTap.numberOfTouchesRequired = 1
+
+        let twoFingerTap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTwoFingerTap))
+        twoFingerTap.numberOfTouchesRequired = 2
+        singleTap.require(toFail: twoFingerTap)
+
+        let twoFingerScroll = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleScroll(_:)))
+        twoFingerScroll.minimumNumberOfTouches = 2
+        twoFingerScroll.maximumNumberOfTouches = 2
+        twoFingerTap.require(toFail: twoFingerScroll)
+
+        view.addGestureRecognizer(singleTap)
+        view.addGestureRecognizer(twoFingerTap)
+        view.addGestureRecognizer(twoFingerScroll)
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.onLeftClick = onLeftClick
+        context.coordinator.onRightClick = onRightClick
+        context.coordinator.onScroll = onScroll
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onLeftClick: onLeftClick, onRightClick: onRightClick, onScroll: onScroll)
+    }
+
+    final class Coordinator: NSObject {
+        var onLeftClick: () -> Void
+        var onRightClick: () -> Void
+        var onScroll: (Int, Int) -> Void
+        private var lastTranslation: CGPoint = .zero
+
+        init(onLeftClick: @escaping () -> Void, onRightClick: @escaping () -> Void, onScroll: @escaping (Int, Int) -> Void) {
+            self.onLeftClick = onLeftClick
+            self.onRightClick = onRightClick
+            self.onScroll = onScroll
+        }
+
+        @objc func handleSingleTap() {
+            onLeftClick()
+        }
+
+        @objc func handleTwoFingerTap() {
+            onRightClick()
+        }
+
+        @objc func handleScroll(_ recognizer: UIPanGestureRecognizer) {
+            let translation = recognizer.translation(in: recognizer.view)
+            switch recognizer.state {
+            case .began:
+                lastTranslation = translation
+            case .changed:
+                let dx = Int((translation.x - lastTranslation.x).rounded())
+                let dy = Int((translation.y - lastTranslation.y).rounded())
+                if dx != 0 || dy != 0 {
+                    lastTranslation = translation
+                    onScroll(dx, dy)
+                }
+            default:
+                lastTranslation = .zero
+            }
+        }
+    }
 }
 
 private enum BackgroundWallpaperStore {
@@ -897,8 +1294,12 @@ private enum BackgroundWallpaperStore {
             .appendingPathComponent("background-wallpaper.png")
     }
 
+    static func loadData() -> Data? {
+        try? Data(contentsOf: fileURL)
+    }
+
     static func loadImage() -> UIImage? {
-        guard let data = try? Data(contentsOf: fileURL) else { return nil }
+        guard let data = loadData() else { return nil }
         return UIImage(data: data)
     }
 
@@ -919,6 +1320,7 @@ private struct BackgroundWallpaperEditorView: View {
     @Binding var offsetX: Double
     @Binding var offsetY: Double
     @Binding var blur: Double
+    @Environment(\.dismiss) private var dismiss
     @State private var dragStart: CGSize?
     @State private var pinchStartScale: Double?
 
@@ -998,6 +1400,10 @@ private struct BackgroundWallpaperEditorView: View {
             }
             .padding(.horizontal, 28)
 
+            Text("Drag to move · Pinch or slide to zoom")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
             Button("Reset position") {
                 withAnimation(.easeOut(duration: 0.18)) {
                     scale = 1.0
@@ -1013,6 +1419,11 @@ private struct BackgroundWallpaperEditorView: View {
         .background(Color.black.ignoresSafeArea())
         .navigationTitle("Wallpaper")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { dismiss() }
+            }
+        }
     }
 }
 
@@ -1022,8 +1433,12 @@ private enum TrackpadThemeStore {
             .appendingPathComponent("trackpad-theme.png")
     }
 
+    static func loadData() -> Data? {
+        try? Data(contentsOf: fileURL)
+    }
+
     static func loadImage() -> UIImage? {
-        guard let data = try? Data(contentsOf: fileURL) else { return nil }
+        guard let data = loadData() else { return nil }
         return UIImage(data: data)
     }
 
@@ -1043,6 +1458,7 @@ private struct TrackpadThemeEditorView: View {
     @Binding var scale: Double
     @Binding var offsetX: Double
     @Binding var offsetY: Double
+    @Environment(\.dismiss) private var dismiss
     @State private var dragStart: CGSize?
     @State private var pinchStartScale: Double?
 
@@ -1111,6 +1527,10 @@ private struct TrackpadThemeEditorView: View {
             }
             .padding(.horizontal, 28)
 
+            Text("Drag to move · Pinch or slide to zoom")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
             Button("Reset position") {
                 withAnimation(.easeOut(duration: 0.18)) {
                     scale = 1.0
@@ -1126,6 +1546,11 @@ private struct TrackpadThemeEditorView: View {
         .background(Color.black.ignoresSafeArea())
         .navigationTitle("Trackpad theme")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { dismiss() }
+            }
+        }
     }
 }
 

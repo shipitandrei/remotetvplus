@@ -8,15 +8,16 @@
 		AA0000000000000000000013 = { isa = PBXGroup; children = ( AA0000000000000000000002, AA0000000000000000000003, AA0000000000000000000015, AA0000000000000000000016 ); sourceTree = "<group>"; };
 		AA0000000000000000000015 = { isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AA0000000000000000000016 = { isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
-		AA0000000000000000000002 /* SamsungRemote */ = { isa = PBXGroup; children = ( AA0000000000000000000004, AA0000000000000000000005, AA0000000000000000000006, AA0000000000000000000007, AA0000000000000000000014 ); path = SamsungRemote; sourceTree = "<group>"; };
+		AA0000000000000000000002 /* SamsungRemote */ = { isa = PBXGroup; children = ( AA0000000000000000000004, AA0000000000000000000005, AA0000000000000000000006, AA0000000000000000000007, AA0000000000000000000017, AA0000000000000000000014 ); path = SamsungRemote; sourceTree = "<group>"; };
 		AA0000000000000000000003 /* Products */ = { isa = PBXGroup; children = ( AA0000000000000000000008 ); name = Products; path = ""; sourceTree = "<group>"; };
 		AA0000000000000000000004 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SamsungRemoteApp.swift; sourceTree = "<group>"; };
 		AA0000000000000000000005 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteCommand.swift; sourceTree = "<group>"; };
 		AA0000000000000000000006 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SamsungTVConnection.swift; sourceTree = "<group>"; };
 		AA0000000000000000000007 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteView.swift; sourceTree = "<group>"; };
+		AA0000000000000000000017 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirMouseController.swift; sourceTree = "<group>"; };
 		AA0000000000000000000014 = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0000000000000000000008 = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RemoteTVPlus.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		AA0000000000000000000009 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( AA0000000000000000000031, AA0000000000000000000032, AA0000000000000000000033, AA0000000000000000000034 ); runOnlyForDeploymentPostprocessing = 0; };
+		AA0000000000000000000009 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( AA0000000000000000000031, AA0000000000000000000032, AA0000000000000000000033, AA0000000000000000000034, AA0000000000000000000037 ); runOnlyForDeploymentPostprocessing = 0; };
 		AA0000000000000000000010 = { isa = PBXNativeTarget; buildConfigurationList = AA0000000000000000000021; buildPhases = ( AA0000000000000000000009, AA0000000000000000000011, AA0000000000000000000012 ); buildRules = (); dependencies = (); name = RemoteTVPlus; productName = RemoteTVPlus; productReference = AA0000000000000000000008; productType = "com.apple.product-type.application"; };
 		AA0000000000000000000011 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( AA0000000000000000000035, AA0000000000000000000036 ); runOnlyForDeploymentPostprocessing = 0; };
 		AA0000000000000000000012 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
@@ -24,6 +25,7 @@
 		AA0000000000000000000032 = { isa = PBXBuildFile; fileRef = AA0000000000000000000005; };
 		AA0000000000000000000033 = { isa = PBXBuildFile; fileRef = AA0000000000000000000006; };
 		AA0000000000000000000034 = { isa = PBXBuildFile; fileRef = AA0000000000000000000007; };
+		AA0000000000000000000037 = { isa = PBXBuildFile; fileRef = AA0000000000000000000017; };
 		AA0000000000000000000035 = { isa = PBXBuildFile; fileRef = AA0000000000000000000015; };
 		AA0000000000000000000036 = { isa = PBXBuildFile; fileRef = AA0000000000000000000016; };
 		AA0000000000000000000020 = { isa = XCConfigurationList; buildConfigurations = ( AA0000000000000000000040, AA0000000000000000000041 ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };

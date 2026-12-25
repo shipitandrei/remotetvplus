@@ -160,6 +160,51 @@ final class RemoteStore: NSObject, ObservableObject {
     func begin(_ command: RemoteCommand) { send(command, action: "Press") }
     func end(_ command: RemoteCommand) { send(command, action: "Release") }
 
+    func moveCursor(dx: Int, dy: Int) {
+        guard state == .connected, socket?.state == .running else { return }
+        let timestampMs = Int(Date().timeIntervalSince1970 * 1000)
+        let message: [String: Any] = [
+            "method": "ms.remote.control",
+            "params": [
+                "Cmd": "Move",
+                "Position": ["x": dx, "y": dy, "Time": timestampMs],
+                "TypeOfRemote": "ProcessMouseDevice"
+            ]
+        ]
+        guard let payload = try? JSONSerialization.data(withJSONObject: message),
+              let text = String(data: payload, encoding: .utf8) else { return }
+        socket?.send(.string(text), completionHandler: { _ in })
+    }
+
+    func mouseClick(right: Bool = false) {
+        guard state == .connected, socket?.state == .running else { return }
+        let message: [String: Any] = [
+            "method": "ms.remote.control",
+            "params": [
+                "Cmd": right ? "RightClick" : "LeftClick",
+                "TypeOfRemote": "ProcessMouseDevice"
+            ]
+        ]
+        guard let payload = try? JSONSerialization.data(withJSONObject: message),
+              let text = String(data: payload, encoding: .utf8) else { return }
+        socket?.send(.string(text), completionHandler: { _ in })
+    }
+
+    func scrollWheel(dx: Int, dy: Int) {
+        guard state == .connected, socket?.state == .running else { return }
+        let message: [String: Any] = [
+            "method": "ms.remote.control",
+            "params": [
+                "Cmd": "Wheel",
+                "Position": ["x": dx, "y": dy],
+                "TypeOfRemote": "ProcessMouseDevice"
+            ]
+        ]
+        guard let payload = try? JSONSerialization.data(withJSONObject: message),
+              let text = String(data: payload, encoding: .utf8) else { return }
+        socket?.send(.string(text), completionHandler: { _ in })
+    }
+
     func sendText(_ text: String) {
         guard state == .connected, socket?.state == .running else { return }
         let encoded = Data(text.utf8).base64EncodedString()

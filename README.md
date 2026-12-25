@@ -38,11 +38,6 @@ remote-control channel.
 `.github/workflows/ios.yml` compiles the app on GitHub Actions and uploads an
 unsigned IPA on every push to `main`, so every commit is verified to build.
 
-## Browser prototype
-
-`index.html` is a standalone mockup of the remote UI. Open it in a browser to
-try the trackpad and tray gestures; it does not connect to a TV.
-
 ## Credits
 
 TV discovery in `ios/SamsungRemote/SamsungTVConnection.swift` is adapted from

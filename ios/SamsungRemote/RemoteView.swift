@@ -22,9 +22,12 @@ struct RemoteView: View {
     @AppStorage(RemotePreferences.blurBehindTrackpad) private var blurBehindTrackpad = true
     @AppStorage(RemotePreferences.airMouseFeatureEnabled) private var airMouseFeatureEnabled = false
     @AppStorage(RemotePreferences.airMouseSensitivity) private var airMouseSensitivity = 1.0
+    @AppStorage(RemotePreferences.mysteryModeEnabled) private var mysteryModeEnabled = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var airMouse = AirMouseController()
     @State private var airMouseActive = false
+    @State private var hasCheckedSavedTV = false
     @State private var wallpaperImage: UIImage? = BackgroundWallpaperStore.loadImage()
     @State private var trayOpen = false
     @State private var keyboardOpen = false
@@ -62,27 +65,31 @@ struct RemoteView: View {
                     bottomControls(scale: scale)
                     Spacer().frame(height: 73 * scale)
                 }
+                .blur(radius: mysteryModeEnabled ? 18 : 0)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 if trayOpen {
                     Color.black.opacity(0.35)
                         .ignoresSafeArea()
+                        .zIndex(10)
                         .transition(.opacity)
                         .onTapGesture {
-                            withAnimation(.easeOut(duration: 0.16)) {
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
                                 trayOpen = false
                             }
                         }
                     secondaryTray
+                        .zIndex(11)
                         .transition(.scale(scale: 0.92, anchor: .bottom).combined(with: .opacity))
                         .padding(.bottom, (73 + 228 + 70) * scale)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 }
             }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: trayOpen)
             .frame(width: canvasWidth, height: canvasHeight)
             .ignoresSafeArea(.all)
         }
         .statusBarHidden(true)
-        .sheet(isPresented: Binding(get: { remote.selectedTelevision == nil }, set: { _ in })) {
+        .sheet(isPresented: Binding(get: { hasCheckedSavedTV && remote.selectedTelevision == nil }, set: { _ in })) {
             TVPicker(remote: remote)
         }
         .sheet(isPresented: $keyboardOpen) {
@@ -90,11 +97,24 @@ struct RemoteView: View {
                 .presentationDetents([.height(130)])
                 .presentationDragIndicator(.visible)
         }
-        .task { await remote.connectToSavedTelevisionIfPossible() }
+        .task {
+            await remote.connectToSavedTelevisionIfPossible()
+            hasCheckedSavedTV = true
+        }
         .onAppear {
-            airMouse.configure(sensitivity: airMouseSensitivity) { dx, dy in
-                remote.moveCursor(dx: dx, dy: dy)
-            }
+            airMouse.configure(
+                sensitivity: airMouseSensitivity,
+                onMove: { dx, dy in
+                    remote.moveCursor(dx: dx, dy: dy)
+                },
+                onDpadBegin: { command in
+                    if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                    remote.begin(command)
+                },
+                onDpadEnd: { command in
+                    remote.end(command)
+                }
+            )
         }
         .onChange(of: airMouseSensitivity) { _, value in
             airMouse.updateSensitivity(value)
@@ -122,7 +142,13 @@ struct RemoteView: View {
         HStack(spacing: 25 * scale) {
             Image(systemName: "speaker.slash").font(.system(size: 36 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).topRemotePlastic(Circle()).contentShape(Circle()).holdable(.mute, remote: remote).accessibilityLabel("Mute").accessibilityAddTraits(.isButton).accessibilityAction { press(.mute) }
             Button { remote.disconnect(); remote.selectedTelevision = nil } label: {
-                    HStack(spacing: 11 * scale) { Image(systemName: deviceIcon).font(.system(size: 28 * scale, weight: .regular)); Text(remote.selectedTelevision?.name ?? "Choose a TV").font(.system(size: 31 * scale, weight: .semibold)).foregroundStyle(.white); Image(systemName: "chevron.right").font(.system(size: 28 * scale, weight: .regular)) }
+                    HStack(spacing: 11 * scale) {
+                        if remote.selectedTelevision != nil && !deviceIcon.isEmpty {
+                            Image(systemName: deviceIcon).font(.system(size: 28 * scale, weight: .regular))
+                        }
+                        Text(remote.selectedTelevision?.name ?? "Choose a TV").font(.system(size: 31 * scale, weight: .semibold)).foregroundStyle(.white)
+                        Image(systemName: "chevron.right").font(.system(size: 28 * scale, weight: .regular))
+                    }
                     .frame(width: 313 * scale, height: 87 * scale).topRemotePlastic(Capsule())
             }.buttonStyle(.plain)
             Image(systemName: "power").font(.system(size: 38 * scale, weight: .regular)).frame(width: 89 * scale, height: 87 * scale).topRemotePlastic(Circle()).contentShape(Circle()).holdable(.power, remote: remote).accessibilityLabel("Power").accessibilityAddTraits(.isButton).accessibilityAction { press(.power) }
@@ -137,6 +163,7 @@ struct RemoteView: View {
             .background {
                 if blurBehindTrackpad {
                     shape.fill(.ultraThinMaterial)
+                        .opacity(trackpadOpacity)
                 }
             }
             .overlay {
@@ -167,6 +194,10 @@ struct RemoteView: View {
             }
             .overlay {
                 if airMouseFeatureEnabled && airMouseActive {
+                    Image(systemName: "cursorarrow.motionlines")
+                        .font(.system(size: 160 * scale, weight: .regular))
+                        .foregroundStyle(Color.white.opacity(0.35))
+                        .allowsHitTesting(false)
                     AirMouseTouchOverlay(
                         onLeftClick: {
                             if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
@@ -178,52 +209,66 @@ struct RemoteView: View {
                         },
                         onScroll: { dx, dy in
                             remote.scrollWheel(dx: dx, dy: dy)
+                        },
+                        onHoldStart: {
+                            if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                            remote.begin(.select)
+                        },
+                        onHoldEnd: {
+                            remote.end(.select)
                         }
                     )
-                    .overlay(alignment: .topTrailing) {
-                        HStack(spacing: 8 * scale) {
-                            Image(systemName: "cursorarrow.motionlines")
-                                .font(.system(size: 18 * scale, weight: .medium))
-                                .foregroundStyle(Color.white.opacity(0.75))
-                                .frame(width: 36 * scale, height: 36 * scale)
-                                .background(Circle().fill(Color.black.opacity(0.45)))
+                    .overlay(alignment: .bottomLeading) {
+                        HStack(spacing: 12 * scale) {
                             Button {
                                 if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
                                 airMouse.recenter()
                             } label: {
                                 Image(systemName: "scope")
-                                    .font(.system(size: 18 * scale, weight: .medium))
-                                    .foregroundStyle(Color.white.opacity(0.9))
-                                    .frame(width: 36 * scale, height: 36 * scale)
-                                    .background(Circle().fill(Color.black.opacity(0.45)))
+                                    .font(.system(size: 28 * scale, weight: .medium))
+                                    .foregroundStyle(Color.white.opacity(0.95))
+                                    .frame(width: 64 * scale, height: 64 * scale)
+                                    .background(Circle().fill(Color.black.opacity(0.5)))
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Re-center air mouse")
+                            Button {
+                                if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                                airMouse.dpadMode.toggle()
+                            } label: {
+                                Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+                                    .font(.system(size: 26 * scale, weight: .medium))
+                                    .foregroundStyle(airMouse.dpadMode ? Color.black : Color.white.opacity(0.95))
+                                    .frame(width: 64 * scale, height: 64 * scale)
+                                    .background(Circle().fill(airMouse.dpadMode ? Color.white : Color.black.opacity(0.5)))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(airMouse.dpadMode ? "Disable gyro D-pad mode" : "Enable gyro D-pad mode")
                         }
-                        .padding(18 * scale)
+                        .padding(24 * scale)
                     }
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 }
             }
+            .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.8), value: airMouseActive)
             .gesture(DragGesture(minimumDistance: 0).onChanged { value in
                 if touchStart == nil {
                     touchStart = value.startLocation
                     lastSwipeLocation = value.startLocation
                     let x = value.startLocation.x / max(539 * scale, 1)
                     let y = value.startLocation.y / max(728 * scale, 1)
-                    let edgeCommand: RemoteCommand? =
+                    let holdCommand: RemoteCommand =
                         y < 0.18 ? .up :
                         y > 0.82 ? .down :
                         x < 0.18 ? .left :
-                        x > 0.82 ? .right : nil
-                    if let edgeCommand {
-                        edgeHoldTask?.cancel()
-                        edgeHoldTask = Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(150))
-                            guard !Task.isCancelled, heldCommand == nil, touchStart != nil else { return }
-                            heldCommand = edgeCommand
-                            if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
-                            remote.begin(edgeCommand)
-                        }
+                        x > 0.82 ? .right : .select
+                    edgeHoldTask?.cancel()
+                    edgeHoldTask = Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(150))
+                        guard !Task.isCancelled, heldCommand == nil, touchStart != nil else { return }
+                        heldCommand = holdCommand
+                        if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                        remote.begin(holdCommand)
                     }
                 }
                 let anchor = lastSwipeLocation ?? value.startLocation
@@ -264,13 +309,14 @@ struct RemoteView: View {
 
     private func trayToggleButton(scale: CGFloat) -> some View {
         Button {
-            withAnimation(.easeOut(duration: 0.16)) {
+            withAnimation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.82)) {
                 trayOpen.toggle()
             }
         } label: {
             HStack(spacing: 7 * scale) {
                 Image(systemName: trayOpen ? "xmark" : "keyboard")
                     .font(.system(size: 18 * scale, weight: .medium))
+                    .contentTransition(.symbolEffect(.replace))
                 Text(trayOpen ? "Close" : "More")
                     .font(.system(size: 18 * scale, weight: .medium))
             }
@@ -281,6 +327,8 @@ struct RemoteView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .scaleEffect(trayOpen ? 1.02 : 1)
+        .animation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.82), value: trayOpen)
         .accessibilityLabel(trayOpen ? "Close controls" : "More controls")
         .accessibilityHint("Show playback and keyboard controls")
     }
@@ -379,6 +427,7 @@ struct RemoteView: View {
             RoundedRectangle(cornerRadius: 28, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.075), lineWidth: 0.7)
         )
+        .transition(.scale(scale: 0.96, anchor: .bottom).combined(with: .opacity))
     }
 
     private func trayAction(_ icon: String, _ command: RemoteCommand, _ label: String) -> some View { TrayHoldButton(icon: icon, command: command, label: label, remote: remote) }
@@ -389,9 +438,11 @@ private struct VolumeRocker: View {
     let scale: CGFloat
     @ObservedObject var remote: RemoteStore
     @AppStorage(RemotePreferences.hapticsEnabled) private var hapticsEnabled = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var heldCommand: RemoteCommand?
     @State private var touchStartY: CGFloat?
     @State private var dragOffset: CGFloat = 0
+    @State private var thumbOffset: CGFloat = 0
 
     private var width: CGFloat { 104 * scale }
     private var height: CGFloat { 228 * scale }
@@ -417,11 +468,33 @@ private struct VolumeRocker: View {
         }
         .frame(width: width, height: height)
         .glassCapsule()
+        .overlay {
+            if heldCommand != nil {
+                ZStack {
+                    Capsule()
+                        .fill(.white.opacity(0.08))
+                        .frame(width: width - 12 * scale, height: 82 * scale)
+                        .blur(radius: 10 * scale)
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [.white.opacity(0.9), .white.opacity(0.28)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .frame(width: 48 * scale, height: 48 * scale)
+                        .shadow(color: .white.opacity(0.35), radius: 12 * scale)
+                        .offset(y: thumbOffset)
+                }
+                .transition(.scale(scale: 0.72).combined(with: .opacity))
+            }
+        }
         .contentShape(Capsule())
         .offset(y: dragOffset)
         .scaleEffect(heldCommand != nil ? 0.98 : 1.0)
-        .animation(.spring(response: 0.22, dampingFraction: 0.65), value: heldCommand)
-        .animation(.spring(response: 0.22, dampingFraction: 0.7), value: dragOffset)
+        .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.72), value: heldCommand)
+        .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.78), value: dragOffset)
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { value in
@@ -435,6 +508,7 @@ private struct VolumeRocker: View {
                     let startY = touchStartY ?? value.startLocation.y
                     let dy = value.location.y - startY
                     dragOffset = max(-14 * scale, min(14 * scale, dy * 0.28))
+                    thumbOffset = max(-82 * scale, min(82 * scale, (value.location.y - height / 2) * 0.82))
 
                     guard abs(dy) >= 16 * scale else { return }
                     let slideCommand: RemoteCommand = dy < 0 ? .volumeUp : .volumeDown
@@ -474,6 +548,9 @@ private struct VolumeRocker: View {
         heldCommand = nil
         touchStartY = nil
         dragOffset = 0
+        withAnimation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.78)) {
+            thumbOffset = 0
+        }
     }
 }
 
@@ -602,6 +679,7 @@ private struct KeyboardInputView: View {
 
 private struct TVPicker: View {
     @ObservedObject var remote: RemoteStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var manualAddress = ""
     var body: some View {
         NavigationStack {
@@ -679,18 +757,23 @@ private struct TVPicker: View {
                         Label("Settings", systemImage: "gearshape")
                     }
                 }
-            }.navigationTitle("Choose a TV")
+            }
+            .navigationTitle("Choose a TV")
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: remote.televisions)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: remote.state)
         }
     }
 }
 
 private struct SettingsView: View {
     @ObservedObject var remote: RemoteStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(RemotePreferences.hapticsEnabled) private var hapticsEnabled = true
     @AppStorage(RemotePreferences.reconnectOnReturn) private var reconnectOnReturn = true
     @AppStorage(RemotePreferences.liveKeyboard) private var liveKeyboard = true
     @AppStorage(RemotePreferences.airMouseFeatureEnabled) private var airMouseFeatureEnabled = false
     @AppStorage(RemotePreferences.airMouseSensitivity) private var airMouseSensitivity = 1.0
+    @AppStorage(RemotePreferences.mysteryModeEnabled) private var mysteryModeEnabled = false
     @AppStorage(RemotePreferences.deviceIcon) private var deviceIcon = "tv"
     @AppStorage(RemotePreferences.trackpadThemeScale) private var trackpadThemeScale = 1.0
     @AppStorage(RemotePreferences.trackpadThemeOffsetX) private var trackpadThemeOffsetX = 0.0
@@ -737,9 +820,14 @@ private struct SettingsView: View {
                         Slider(value: $airMouseSensitivity, in: 0.3...2.5)
                     }
                 }
+                Toggle("??? Mode", isOn: $mysteryModeEnabled)
                 Picker("Device icon", selection: $deviceIcon) {
                     ForEach(DeviceIconOption.allCases) { option in
-                        Label(option.title, systemImage: option.rawValue).tag(option.rawValue)
+                        if option == .none {
+                            Text(option.title).tag(option.rawValue)
+                        } else {
+                            Label(option.title, systemImage: option.rawValue).tag(option.rawValue)
+                        }
                     }
                 }
             } header: {
@@ -1038,6 +1126,9 @@ private struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: airMouseFeatureEnabled)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: themeImage != nil)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: wallpaperImage != nil)
         .confirmationDialog("Forget this TV?", isPresented: $showingForgetConfirmation, titleVisibility: .visible) {
             Button("Forget TV", role: .destructive) { remote.forget(remote.selectedTelevision) }
             Button("Cancel", role: .cancel) { }
@@ -1066,6 +1157,7 @@ private struct SettingsView: View {
 
 private struct ConnectionDiagnosticsView: View {
     @ObservedObject var remote: RemoteStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var testResult: String?
     @State private var testing = false
 
@@ -1100,11 +1192,16 @@ private struct ConnectionDiagnosticsView: View {
                     if testing { ProgressView() } else { Label("Test Connection", systemImage: "bolt.horizontal") }
                 }
                 .disabled((remote.selectedTelevision ?? remote.savedTelevision) == nil || testing)
-                if let testResult { Text(testResult).foregroundStyle(.secondary) }
+                if let testResult {
+                    Text(testResult)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .navigationTitle("Troubleshooting")
         .navigationBarTitleDisplayMode(.inline)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: testing)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: testResult)
     }
 
     private var stateDescription: String {
@@ -1209,12 +1306,15 @@ private enum RemotePreferences {
     static let blurBehindTrackpad = "blurBehindTrackpad"
     static let airMouseFeatureEnabled = "airMouseFeatureEnabled"
     static let airMouseSensitivity = "airMouseSensitivity"
+    static let mysteryModeEnabled = "mysteryModeEnabled"
 }
 
 private struct AirMouseTouchOverlay: UIViewRepresentable {
     let onLeftClick: () -> Void
     let onRightClick: () -> Void
     let onScroll: (Int, Int) -> Void
+    let onHoldStart: () -> Void
+    let onHoldEnd: () -> Void
 
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
@@ -1228,6 +1328,11 @@ private struct AirMouseTouchOverlay: UIViewRepresentable {
         twoFingerTap.numberOfTouchesRequired = 2
         singleTap.require(toFail: twoFingerTap)
 
+        let longPress = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
+        longPress.minimumPressDuration = 0.2
+        longPress.numberOfTouchesRequired = 1
+        singleTap.require(toFail: longPress)
+
         let twoFingerScroll = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleScroll(_:)))
         twoFingerScroll.minimumNumberOfTouches = 2
         twoFingerScroll.maximumNumberOfTouches = 2
@@ -1235,6 +1340,7 @@ private struct AirMouseTouchOverlay: UIViewRepresentable {
 
         view.addGestureRecognizer(singleTap)
         view.addGestureRecognizer(twoFingerTap)
+        view.addGestureRecognizer(longPress)
         view.addGestureRecognizer(twoFingerScroll)
         return view
     }
@@ -1243,22 +1349,40 @@ private struct AirMouseTouchOverlay: UIViewRepresentable {
         context.coordinator.onLeftClick = onLeftClick
         context.coordinator.onRightClick = onRightClick
         context.coordinator.onScroll = onScroll
+        context.coordinator.onHoldStart = onHoldStart
+        context.coordinator.onHoldEnd = onHoldEnd
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onLeftClick: onLeftClick, onRightClick: onRightClick, onScroll: onScroll)
+        Coordinator(
+            onLeftClick: onLeftClick,
+            onRightClick: onRightClick,
+            onScroll: onScroll,
+            onHoldStart: onHoldStart,
+            onHoldEnd: onHoldEnd
+        )
     }
 
     final class Coordinator: NSObject {
         var onLeftClick: () -> Void
         var onRightClick: () -> Void
         var onScroll: (Int, Int) -> Void
+        var onHoldStart: () -> Void
+        var onHoldEnd: () -> Void
         private var lastTranslation: CGPoint = .zero
 
-        init(onLeftClick: @escaping () -> Void, onRightClick: @escaping () -> Void, onScroll: @escaping (Int, Int) -> Void) {
+        init(
+            onLeftClick: @escaping () -> Void,
+            onRightClick: @escaping () -> Void,
+            onScroll: @escaping (Int, Int) -> Void,
+            onHoldStart: @escaping () -> Void,
+            onHoldEnd: @escaping () -> Void
+        ) {
             self.onLeftClick = onLeftClick
             self.onRightClick = onRightClick
             self.onScroll = onScroll
+            self.onHoldStart = onHoldStart
+            self.onHoldEnd = onHoldEnd
         }
 
         @objc func handleSingleTap() {
@@ -1267,6 +1391,17 @@ private struct AirMouseTouchOverlay: UIViewRepresentable {
 
         @objc func handleTwoFingerTap() {
             onRightClick()
+        }
+
+        @objc func handleLongPress(_ recognizer: UILongPressGestureRecognizer) {
+            switch recognizer.state {
+            case .began:
+                onHoldStart()
+            case .ended, .cancelled, .failed:
+                onHoldEnd()
+            default:
+                break
+            }
         }
 
         @objc func handleScroll(_ recognizer: UIPanGestureRecognizer) {
@@ -1555,6 +1690,7 @@ private struct TrackpadThemeEditorView: View {
 }
 
 private enum DeviceIconOption: String, CaseIterable, Identifiable {
+    case none = ""
     case tv = "tv"
     case tvFill = "tv.fill"
     case playTV = "play.tv"
@@ -1566,6 +1702,7 @@ private enum DeviceIconOption: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .none: "Nothing"
         case .tv: "TV"
         case .tvFill: "TV (Filled)"
         case .playTV: "Play TV"

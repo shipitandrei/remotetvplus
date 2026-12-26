@@ -251,6 +251,7 @@ struct RemoteView: View {
                 }
             }
             .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.8), value: airMouseActive)
+            .contentShape(shape)
             .gesture(DragGesture(minimumDistance: 0).onChanged { value in
                 if touchStart == nil {
                     touchStart = value.startLocation
@@ -830,6 +831,7 @@ private struct SettingsView: View {
                         }
                     }
                 }
+                .pickerStyle(.menu)
             } header: {
                 Text("Remote")
             } footer: {

@@ -14,6 +14,9 @@ final class AirMouseController: ObservableObject {
     private var residualX: Double = 0
     private var residualY: Double = 0
     private var heldDpadCommand: RemoteCommand?
+    private var lastDpadSwitchTime = Date.distantPast
+    private var dpadReferenceRoll: Double?
+    private var dpadReferencePitch: Double?
     private var isActive = false
 
     func configure(
@@ -48,6 +51,8 @@ final class AirMouseController: ObservableObject {
         motionManager.stopDeviceMotionUpdates()
         isRunning = false
         releaseHeldDpad()
+        dpadReferenceRoll = nil
+        dpadReferencePitch = nil
     }
 
     func resume() {
@@ -64,6 +69,16 @@ final class AirMouseController: ObservableObject {
         residualX = 0
         residualY = 0
         releaseHeldDpad()
+        dpadReferenceRoll = nil
+        dpadReferencePitch = nil
+    }
+
+    func toggleDpadMode() {
+        dpadMode.toggle()
+        releaseHeldDpad()
+        lastDpadSwitchTime = .distantPast
+        dpadReferenceRoll = nil
+        dpadReferencePitch = nil
     }
 
     private func releaseHeldDpad() {
@@ -76,19 +91,41 @@ final class AirMouseController: ObservableObject {
     private func handleMotion(_ motion: CMDeviceMotion) {
         let rate = motion.rotationRate
         if dpadMode {
-            let enterThreshold = 0.85
-            let exitThreshold = 0.45
-            let absZ = abs(rate.z)
-            let absX = abs(rate.x)
-            let peak = max(absZ, absX)
+            if dpadReferenceRoll == nil {
+                dpadReferenceRoll = motion.attitude.roll
+                dpadReferencePitch = motion.attitude.pitch
+                return
+            }
+
+            let rawRollDelta = motion.attitude.roll - (dpadReferenceRoll ?? motion.attitude.roll)
+            let rawPitchDelta = motion.attitude.pitch - (dpadReferencePitch ?? motion.attitude.pitch)
+            let rollDelta = atan2(sin(rawRollDelta), cos(rawRollDelta))
+            let pitchDelta = atan2(sin(rawPitchDelta), cos(rawPitchDelta))
+            let enterThreshold = 0.22
+            let exitThreshold = 0.10
+            let absRoll = abs(rollDelta)
+            let absPitch = abs(pitchDelta)
+            let peak = max(absRoll, absPitch)
 
             if peak > enterThreshold {
-                let command: RemoteCommand = absZ > absX
-                    ? (rate.z < 0 ? .right : .left)
-                    : (rate.x < 0 ? .down : .up)
-                if heldDpadCommand != command {
+                let zIsDominant = absRoll > absPitch * 1.18
+                let xIsDominant = absPitch > absRoll * 1.18
+                guard zIsDominant || xIsDominant else { return }
+                let command: RemoteCommand = zIsDominant
+                    ? (rollDelta < 0 ? .right : .left)
+                    : (pitchDelta < 0 ? .down : .up)
+                let now = Date()
+                let switchingAxes: Bool = {
+                    guard let held = heldDpadCommand else { return false }
+                    let heldIsHorizontal = held == .left || held == .right
+                    let nextIsHorizontal = command == .left || command == .right
+                    return heldIsHorizontal != nextIsHorizontal
+                }()
+                let canSwitch = !switchingAxes || now.timeIntervalSince(lastDpadSwitchTime) > 0.14
+                if heldDpadCommand != command && canSwitch {
                     releaseHeldDpad()
                     heldDpadCommand = command
+                    lastDpadSwitchTime = now
                     onDpadBegin?(command)
                 }
             } else if peak < exitThreshold {

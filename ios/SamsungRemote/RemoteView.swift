@@ -201,7 +201,7 @@ struct RemoteView: View {
                     AirMouseTouchOverlay(
                         onLeftClick: {
                             if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
-                            remote.mouseClick(right: false)
+                            remote.send(.select)
                         },
                         onRightClick: {
                             if hapticsEnabled { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
@@ -234,7 +234,7 @@ struct RemoteView: View {
                             .accessibilityLabel("Re-center air mouse")
                             Button {
                                 if hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
-                                airMouse.dpadMode.toggle()
+                                airMouse.toggleDpadMode()
                             } label: {
                                 Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
                                     .font(.system(size: 26 * scale, weight: .medium))
@@ -1331,7 +1331,6 @@ private struct AirMouseTouchOverlay: UIViewRepresentable {
         let longPress = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
         longPress.minimumPressDuration = 0.2
         longPress.numberOfTouchesRequired = 1
-        singleTap.require(toFail: longPress)
 
         let twoFingerScroll = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleScroll(_:)))
         twoFingerScroll.minimumNumberOfTouches = 2

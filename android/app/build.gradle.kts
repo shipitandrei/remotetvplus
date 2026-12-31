@@ -44,7 +44,7 @@ android {
     }
 
     signingConfigs {
-        create("debug") {
+        getByName("debug") {
             val keystorePath = System.getProperty("user.home") + "/.android/debug.keystore"
             storeFile = file(keystorePath)
             storePassword = "android"

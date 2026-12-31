@@ -43,6 +43,16 @@ android {
         jvmTarget = "17"
     }
 
+    signingConfigs {
+        create("debug") {
+            val keystorePath = System.getProperty("user.home") + "/.android/debug.keystore"
+            storeFile = file(keystorePath)
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -50,6 +60,7 @@ android {
         }
         debug {
             isDebuggable = true
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 }

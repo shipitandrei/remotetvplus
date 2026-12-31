@@ -29,8 +29,8 @@ class RemoteStore(
     private val SAVED_TV_TOKEN = stringPreferencesKey("savedTvToken")
 
     sealed interface State {
-        data class Idle() : State
-        data class Searching() : State
+        object Idle : State
+        object Searching : State
         data class Connecting(val tv: SamsungTV) : State
         data class WaitingForApproval(val tv: SamsungTV) : State
         data class Connected(val tv: SamsungTV) : State
@@ -38,7 +38,7 @@ class RemoteStore(
         data class Failed(val error: String) : State
     }
 
-    private val _state = MutableStateFlow<State>(State.Idle())
+    private val _state = MutableStateFlow<State>(State.Idle)
     val state = _state.asStateFlow()
 
     private val _televisions = MutableStateFlow<List<SamsungTV>>(emptyList())
@@ -79,7 +79,7 @@ class RemoteStore(
                         _selectedTelevision.value = null
                     }
                     is SamsungTVClient.ConnectionState.Idle -> {
-                        _state.value = State.Idle()
+                        _state.value = State.Idle
                     }
                 }
             }
@@ -127,7 +127,7 @@ class RemoteStore(
 
     fun search() {
         if (_state.value is State.Searching) return
-        _state.value = State.Searching()
+        _state.value = State.Searching
         _televisions.value = emptyList()
 
         discoveryChannel?.cancel()
@@ -136,7 +136,7 @@ class RemoteStore(
             discoveryChannel?.consumeEach { tv ->
                 _televisions.value = (_televisions.value + tv).distinctBy { it.host }
             }
-            _state.value = State.Idle()
+            _state.value = State.Idle
         }
     }
 

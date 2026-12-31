@@ -75,7 +75,7 @@ class SamsungTVClient(
 
     private fun buildWebSocketUrl(tv: SamsungTV, token: String?): URL {
         val baseUrl = "wss://${tv.host}:8002/api/v2/channels/samsung.remote.control"
-        val nameParam = "Samsung Remote".toByteArray(StandardCharsets.UTF_8).encodeToBase64()
+        val nameParam = Base64.encodeToString("Samsung Remote".toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP)
         val urlString = if (token != null && token.isNotBlank()) {
             "$baseUrl?name=$nameParam&token=$token"
         } else {
@@ -135,7 +135,7 @@ class SamsungTVClient(
     }
 
     fun sendText(text: String) {
-        val encoded = text.toByteArray(StandardCharsets.UTF_8).encodeToBase64()
+        val encoded = Base64.encodeToString(text.toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP)
         val message = """{
             "method": "ms.remote.control",
             "params": {

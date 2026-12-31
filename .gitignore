@@ -19,3 +19,6 @@ Package.resolved
 *.backup
 *.return-fix-backup
 build-artifact-*/
+
+# Android (machine-specific)
+android/local.properties

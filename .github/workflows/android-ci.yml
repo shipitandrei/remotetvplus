@@ -26,7 +26,7 @@ jobs:
           # Use pre-installed Android SDK on GitHub runner
           # Install required packages: platform 35, build-tools 35.0.0, NDK
           yes | sudo /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses
-          sudo /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973" "platform-tools"
+          sudo /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
           
       - name: Cache Gradle
         uses: gradle/actions/setup-gradle@v4

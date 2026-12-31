@@ -3,17 +3,14 @@ package com.shipitandrei.remotetvplus.ui
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.viewModels
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.shipitandrei.remotetvplus.RemoteTVPlusApplication
 import com.shipitandrei.remotetvplus.ui.theme.RemoteTVPlusTheme
 import com.shipitandrei.remotetvplus.viewmodel.RemoteStore
 
 class MainActivity : ComponentActivity() {
 
-    private val remoteStore: RemoteStore by viewModels {
-        val app = application as RemoteTVPlusApplication
-        app.getRemoteStore()
+    private val remoteStore: RemoteStore by lazy {
+        (application as RemoteTVPlusApplication).getRemoteStore()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

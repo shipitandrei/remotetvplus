@@ -181,7 +181,7 @@ class TVDiscovery(
                                 val device = json["device"] as? JsonObject ?: return@use
                                 val name = (json["name"] as? JsonPrimitive)?.content
                                     ?.takeIf { it.isNotBlank() }
-                                    ?? (device["modelName"] as? JsonPrimitive)?.content
+                                    ?: (device["modelName"] as? JsonPrimitive)?.content
                                     ?: "Samsung TV"
                                 val tv = SamsungTV(id = host, name = name, host = host)
                                 channel.trySend(tv)

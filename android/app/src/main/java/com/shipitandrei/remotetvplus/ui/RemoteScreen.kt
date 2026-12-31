@@ -1,22 +1,27 @@
 package com.shipitandrei.remotetvplus.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
@@ -25,12 +30,12 @@ import androidx.compose.material.icons.filled.VolumeDown
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -45,20 +50,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.px
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shipitandrei.remotetvplus.R
 import com.shipitandrei.remotetvplus.model.RemoteCommand
 import com.shipitandrei.remotetvplus.model.SamsungTV
 import com.shipitandrei.remotetvplus.viewmodel.RemoteStore
-import kotlinx.coroutines.flow.collectAsStateWithLifecycle
-import androidx.compose.foundation.layout.Arrangement.spacedBy
-import androidx.compose.foundation.layout.Arrangement.SpaceBetween
 import kotlin.math.abs
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.layout.Offset
 
 @Composable
 fun RemoteScreen(remoteStore: RemoteStore) {
@@ -86,11 +87,11 @@ fun RemoteScreen(remoteStore: RemoteStore) {
                 onMuteClick = { remoteStore.send(RemoteCommand.MUTE) }
             )
 
-            androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.layout.height(40.dp))
+            Spacer(modifier = Modifier.height(40.dp))
 
             TouchpadArea(remoteStore = remoteStore)
 
-            androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.layout.height(16.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             BottomControls(remoteStore = remoteStore)
         }
@@ -123,12 +124,12 @@ fun HeaderBar(
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = SpaceBetween,
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onMuteClick) {
             Icon(
-                imageVector = VolumeOff,
+                imageVector = Icons.Filled.VolumeOff,
                 contentDescription = stringResource(R.string.mute),
                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f),
                 modifier = Modifier.size(48.dp)
@@ -137,13 +138,13 @@ fun HeaderBar(
 
         Button(
             onClick = onTVClick,
-            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+            colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface
             ),
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .weight(1f)
+                .padding(horizontal = 8.dp)
                 .height(56.dp)
         ) {
             Row(
@@ -154,16 +155,16 @@ fun HeaderBar(
                 when {
                     isConnected -> {
                         Icon(
-                            imageVector = Tv,
+                            imageVector = Icons.Filled.Tv,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f),
                             modifier = Modifier.size(24.dp)
                         )
-                        androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.layout.width(12.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = selectedTV?.name ?: "Samsung TV",
                             fontSize = 20.sp,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -172,11 +173,11 @@ fun HeaderBar(
                             modifier = Modifier.size(24.dp),
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f)
                         )
-                        androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.layout.width(12.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = stringResource(R.string.searching),
                             fontSize = 20.sp,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f)
                         )
                     }
@@ -185,11 +186,11 @@ fun HeaderBar(
                             modifier = Modifier.size(24.dp),
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f)
                         )
-                        androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.layout.width(12.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = stringResource(R.string.connecting),
                             fontSize = 20.sp,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f)
                         )
                     }
@@ -198,26 +199,26 @@ fun HeaderBar(
                             modifier = Modifier.size(24.dp),
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f)
                         )
-                        androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.layout.width(12.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = stringResource(R.string.waiting_approval),
                             fontSize = 20.sp,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f)
                         )
                     }
                     else -> {
                         Icon(
-                            imageVector = Tv,
+                            imageVector = Icons.Filled.Tv,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f),
                             modifier = Modifier.size(24.dp)
                         )
-                        androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.layout.width(12.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = stringResource(R.string.tap_to_connect),
                             fontSize = 20.sp,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f)
                         )
                     }
@@ -227,7 +228,7 @@ fun HeaderBar(
 
         IconButton(onClick = onPowerClick) {
             Icon(
-                imageVector = PowerSettingsNew,
+                imageVector = Icons.Filled.PowerSettingsNew,
                 contentDescription = stringResource(R.string.power),
                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f),
                 modifier = Modifier.size(48.dp)
@@ -301,27 +302,27 @@ fun TouchpadArea(remoteStore: RemoteStore) {
 fun BottomControls(remoteStore: RemoteStore) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = SpaceBetween,
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             CircleButton(
-                icon = Tv,
+                icon = Icons.Filled.Tv,
                 contentDescription = stringResource(R.string.home),
                 onClick = { remoteStore.send(RemoteCommand.TV) }
             )
             CircleButton(
-                icon = PlayArrow,
+                icon = Icons.Filled.PlayArrow,
                 contentDescription = stringResource(R.string.play_pause),
                 onClick = { remoteStore.send(RemoteCommand.PLAY_PAUSE) }
             )
         }
 
         CircleButton(
-            icon = ArrowBack,
+            icon = Icons.Filled.ArrowBack,
             contentDescription = stringResource(R.string.back),
             onClick = { remoteStore.send(RemoteCommand.BACK) },
             size = 136.dp,
@@ -343,8 +344,8 @@ fun CircleButton(
     Button(
         onClick = onClick,
         modifier = Modifier.size(size),
-        shape = androidx.compose.foundation.shape.CircleShape,
-        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -367,22 +368,22 @@ fun VolumeRocker(remoteStore: RemoteStore) {
         verticalArrangement = Arrangement.Center
     ) {
         CircleButton(
-            icon = VolumeUp,
+            icon = Icons.Filled.VolumeUp,
             contentDescription = stringResource(R.string.volume_up),
             onClick = { remoteStore.send(RemoteCommand.VOLUME_UP) },
             size = 64.dp,
             iconSize = 24.dp
         )
-        androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.layout.height(8.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = "VOL",
             fontSize = 12.sp,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.layout.height(8.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         CircleButton(
-            icon = VolumeDown,
+            icon = Icons.Filled.VolumeDown,
             contentDescription = stringResource(R.string.volume_down),
             onClick = { remoteStore.send(RemoteCommand.VOLUME_DOWN) },
             size = 64.dp,
@@ -431,7 +432,7 @@ fun TVPickerDialog(
                 Text(
                     text = stringResource(R.string.choose_tv),
                     fontSize = 24.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(16.dp)
                 )
 
@@ -464,34 +465,35 @@ fun TVPickerDialog(
                 } else {
                     LazyColumn(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxWidth()
                             .weight(1f)
                     ) {
-                        items(televisions) { tv ->
-                            ListItem(
+                        items(televisions, key = { it.host }) { tv ->
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(16.dp),
-                                headlineContent = {
-                                    Text(text = tv.name, fontSize = 16.sp)
-                                },
-                                leadingContent = {
-                                    Icon(
-                                        imageVector = Tv,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(24.dp).padding(start = 16.dp)
-                                    )
-                                },
-                                onClick = { onConnect(tv) }
-                            )
+                                    .clickable { onConnect(tv) }
+                                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Tv,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Spacer(modifier = Modifier.width(16.dp))
+                                Text(text = tv.name, fontSize = 16.sp)
+                            }
                         }
                     }
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalArrangement = SpaceBetween
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.Center
                 ) {
                     OutlinedButton(
                         onClick = onScan,

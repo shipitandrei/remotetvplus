@@ -11,6 +11,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.WebSocket
@@ -27,8 +28,8 @@ import javax.net.ssl.X509TrustManager
 class SamsungTVClient(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val onStateChange: (ConnectionState) -> Unit,
-    private val onMessage: (String) -> Unit
+    var onStateChange: (ConnectionState) -> Unit,
+    var onMessage: (String) -> Unit
 ) {
 
     private var webSocket: WebSocket? = null
@@ -196,8 +197,9 @@ class SamsungTVClient(
 
         override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
             scope.launch {
-                onMessage(bytes.string())
-                handleServerMessage(bytes.string())
+                val text = bytes.utf8()
+                onMessage(text)
+                handleServerMessage(text)
             }
         }
 

@@ -2,9 +2,6 @@ package com.shipitandrei.remotetvplus.viewmodel
 
 import android.app.Application
 import android.content.Context
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.preferencesDataStore
-import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shipitandrei.remotetvplus.discovery.TVDiscovery
@@ -17,10 +14,7 @@ import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
-
-private val Context.remoteDataStore by preferencesDataStore(name = "remotetvplus_prefs")
 
 class RemoteStore(
     application: Application,
@@ -28,11 +22,7 @@ class RemoteStore(
     private val samsungTVClient: SamsungTVClient
 ) : ViewModel() {
 
-    private val dataStore = application.applicationContext.remoteDataStore
-
-    private val SAVED_TV_HOST = stringPreferencesKey("savedTvHost")
-    private val SAVED_TV_NAME = stringPreferencesKey("savedTvName")
-    private val SAVED_TV_TOKEN = stringPreferencesKey("savedTvToken")
+    private val prefs = application.getSharedPreferences("remotetvplus_prefs", Context.MODE_PRIVATE)
 
     sealed interface State {
         object Idle : State
@@ -96,36 +86,25 @@ class RemoteStore(
     }
 
     private fun loadSavedTelevision() {
-        viewModelScope.launch {
-            val prefs = dataStore.data.firstOrNull() ?: return@launch
-            val host = prefs[SAVED_TV_HOST]
-            val name = prefs[SAVED_TV_NAME]
-            val token = prefs[SAVED_TV_TOKEN]
-            if (host != null && name != null) {
-                _savedTelevision.value = SamsungTV(id = host, name = name, host = host)
-                samsungTVClient.authToken = token
-            }
+        val host = prefs.getString(KEY_SAVED_TV_HOST, null)
+        val name = prefs.getString(KEY_SAVED_TV_NAME, null)
+        val token = prefs.getString(KEY_SAVED_TV_TOKEN, null)
+        if (host != null && name != null) {
+            _savedTelevision.value = SamsungTV(id = host, name = name, host = host)
+            samsungTVClient.authToken = token
         }
     }
 
     private fun saveTelevision(tv: SamsungTV, token: String?) {
-        viewModelScope.launch {
-            dataStore.edit { prefs ->
-                prefs[SAVED_TV_HOST] = tv.host
-                prefs[SAVED_TV_NAME] = tv.name
-                token?.let { nonNullToken -> prefs[SAVED_TV_TOKEN] = nonNullToken }
-            }
-        }
+        prefs.edit()
+            .putString(KEY_SAVED_TV_HOST, tv.host)
+            .putString(KEY_SAVED_TV_NAME, tv.name)
+            .putString(KEY_SAVED_TV_TOKEN, token)
+            .apply()
     }
 
     private fun clearSavedTelevision() {
-        viewModelScope.launch {
-            dataStore.edit { prefs ->
-                prefs.remove(SAVED_TV_HOST)
-                prefs.remove(SAVED_TV_NAME)
-                prefs.remove(SAVED_TV_TOKEN)
-            }
-        }
+        prefs.edit().clear().apply()
     }
 
     fun search() {
@@ -146,22 +125,12 @@ class RemoteStore(
         }
     }
 
-    private suspend fun getTokenForHost(): String? {
-        return try {
-            dataStore.data.firstOrNull()?.get(SAVED_TV_TOKEN)
-        } catch (e: Exception) {
-            null
-        }
-    }
-
     fun connect(tv: SamsungTV) {
         reconnectJob?.cancel()
         _state.value = State.Connecting(tv)
-        viewModelScope.launch {
-            val saved = _savedTelevision.value
-            val token = if (tv.host == saved?.host) getTokenForHost() else null
-            samsungTVClient.connect(tv, token)
-        }
+        val saved = _savedTelevision.value
+        val token = if (tv.host == saved?.host) prefs.getString(KEY_SAVED_TV_TOKEN, null) else null
+        samsungTVClient.connect(tv, token)
     }
 
     fun connectToSavedTelevisionIfPossible() {
@@ -249,5 +218,11 @@ class RemoteStore(
         discoveryChannel?.cancel()
         reconnectJob?.cancel()
         samsungTVClient.disconnect()
+    }
+
+    private companion object {
+        const val KEY_SAVED_TV_HOST = "savedTvHost"
+        const val KEY_SAVED_TV_NAME = "savedTvName"
+        const val KEY_SAVED_TV_TOKEN = "savedTvToken"
     }
 }

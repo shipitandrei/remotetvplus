@@ -82,9 +82,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.foundation:foundation")
 
-    // DataStore for preferences
-    implementation("androidx.datastore:datastore-preferences:1.1.2")
-
     // OkHttp for HTTP + WebSocket
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.squareup.okhttp3:okhttp-urlconnection:4.12.0")

@@ -39,7 +39,7 @@ class TVDiscovery(
     private val okHttpClient = createOkHttpClient()
     private var multicastLock: WifiManager.MulticastLock? = null
 
-    fun discover(timeoutMs: Long = 5000): ReceiveChannel<SamsungTV> = Channel(Channel.UNLIMITED).apply {
+    fun discover(timeoutMs: Long = 5000): ReceiveChannel<SamsungTV> = Channel<SamsungTV>(Channel.UNLIMITED).apply { channel ->
         scope.launch {
             acquireMulticastLock()
             try {
@@ -51,13 +51,13 @@ class TVDiscovery(
 
                 val batchSize = 12
                 for (i in 0 until allHosts.size step batchSize) {
-                    if (isClosedForSend) break
+                    if (channel.isClosedForSend) break
                     val batch = allHosts.subList(i, min(i + batchSize, allHosts.size))
-                    probeHosts(batch)
+                    probeHosts(channel, batch)
                 }
             } finally {
                 releaseMulticastLock()
-                close()
+                channel.close()
             }
         }
     }
@@ -146,7 +146,7 @@ class TVDiscovery(
         if (parts.size != 4) return emptyList()
         val prefix = parts.take(3).joinToString(".")
 
-        val hosts = mutableList<String>()
+        val hosts = mutableListOf<String>()
         val semaphore = Semaphore(12)
 
         for (hostNum in 1..254) {
@@ -166,7 +166,7 @@ class TVDiscovery(
         return hosts
     }
 
-    private fun probeHosts(hosts: List<String>) {
+    private fun probeHosts(channel: Channel<SamsungTV>, hosts: List<String>) {
         hosts.forEach { host ->
             scope.launch {
                 if (probeHost(host)) {
@@ -184,7 +184,7 @@ class TVDiscovery(
                                     ?? (device["modelName"] as? JsonPrimitive)?.content
                                     ?: "Samsung TV"
                                 val tv = SamsungTV(id = host, name = name, host = host)
-                                trySend(tv)
+                                channel.trySend(tv)
                             }
                         }
                     } catch (e: Exception) {

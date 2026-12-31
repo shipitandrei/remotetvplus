@@ -35,5 +35,4 @@ class RemoteTVPlusApplication : Application() {
     fun getRemoteStore(): RemoteStore = remoteStore
     fun getTVDiscovery(): TVDiscovery = tvDiscovery
     fun getSamsungTVClient(): SamsungTVClient = samsungTVClient
-    fun getScope(): CoroutineScope = scope
 }

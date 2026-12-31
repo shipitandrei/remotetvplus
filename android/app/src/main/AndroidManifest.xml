@@ -10,12 +10,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- Nearby Wi-Fi devices permission for Android 13+ (API 33+) -->
-    <uses-permission
-        android:name="android.permission.NEARBY_WIFI_DEVICES"
-        android:neverForLocation="true"
-        tools:targetApi="33" />
-
-    <!-- For network service discovery (Bonjour/mDNS) -->
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 

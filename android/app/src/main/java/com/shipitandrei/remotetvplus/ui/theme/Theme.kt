@@ -72,7 +72,7 @@ private val LightColorScheme = lightColorScheme(
 
 @Composable
 fun RemoteTVPlusTheme(
-    darkTheme: Boolean = true, // Force dark theme like iOS app
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme

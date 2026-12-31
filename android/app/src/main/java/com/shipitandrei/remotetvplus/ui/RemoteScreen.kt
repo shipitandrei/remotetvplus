@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.spacer
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -56,6 +57,8 @@ import kotlinx.coroutines.flow.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Arrangement.SpaceBetween
 import kotlin.math.abs
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.layout.Offset
 
 @Composable
 fun RemoteScreen(remoteStore: RemoteStore) {
@@ -74,7 +77,6 @@ fun RemoteScreen(remoteStore: RemoteStore) {
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Header
             HeaderBar(
                 selectedTV = selectedTV,
                 savedTV = savedTV,
@@ -86,12 +88,10 @@ fun RemoteScreen(remoteStore: RemoteStore) {
 
             androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.layout.height(40.dp))
 
-            // Touchpad
             TouchpadArea(remoteStore = remoteStore)
 
             androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.layout.height(16.dp))
 
-            // Bottom controls
             BottomControls(remoteStore = remoteStore)
         }
 
@@ -101,7 +101,7 @@ fun RemoteScreen(remoteStore: RemoteStore) {
                 state = state,
                 onDismiss = { showTVPicker = false },
                 onConnect = { tv ->
-                    remoteStore.connect(to = tv)
+                    remoteStore.connect(tv)
                     showTVPicker = false
                 },
                 onScan = { remoteStore.search() }
@@ -126,7 +126,6 @@ fun HeaderBar(
         horizontalArrangement = SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Mute button
         IconButton(onClick = onMuteClick) {
             Icon(
                 imageVector = VolumeOff,
@@ -136,7 +135,6 @@ fun HeaderBar(
             )
         }
 
-        // TV name / connection status - clickable to open picker
         Button(
             onClick = onTVClick,
             colors = androidx.compose.material3.ButtonDefaults.buttonColors(
@@ -165,12 +163,12 @@ fun HeaderBar(
                         Text(
                             text = selectedTV?.name ?: "Samsung TV",
                             fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     state is RemoteStore.State.Searching -> {
-                        androidx.compose.material3.CircularProgressIndicator(
+                        CircularProgressIndicator(
                             modifier = Modifier.size(24.dp),
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f)
                         )
@@ -178,12 +176,12 @@ fun HeaderBar(
                         Text(
                             text = stringResource(R.string.searching),
                             fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f)
                         )
                     }
                     state is RemoteStore.State.Connecting -> {
-                        androidx.compose.material3.CircularProgressIndicator(
+                        CircularProgressIndicator(
                             modifier = Modifier.size(24.dp),
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f)
                         )
@@ -191,12 +189,12 @@ fun HeaderBar(
                         Text(
                             text = stringResource(R.string.connecting),
                             fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f)
                         )
                     }
                     state is RemoteStore.State.WaitingForApproval -> {
-                        androidx.compose.material3.CircularProgressIndicator(
+                        CircularProgressIndicator(
                             modifier = Modifier.size(24.dp),
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f)
                         )
@@ -204,7 +202,7 @@ fun HeaderBar(
                         Text(
                             text = stringResource(R.string.waiting_approval),
                             fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f)
                         )
                     }
@@ -219,7 +217,7 @@ fun HeaderBar(
                         Text(
                             text = stringResource(R.string.tap_to_connect),
                             fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.56f)
                         )
                     }
@@ -227,7 +225,6 @@ fun HeaderBar(
             }
         }
 
-        // Power button
         IconButton(onClick = onPowerClick) {
             Icon(
                 imageVector = PowerSettingsNew,
@@ -246,7 +243,7 @@ fun TouchpadArea(remoteStore: RemoteStore) {
     Card(
         modifier = Modifier.size(touchpadSize),
         shape = RoundedCornerShape(40.dp),
-        colors = androidx.compose.material3.CardDefaults.cardColors(
+        colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
         ),
@@ -258,9 +255,7 @@ fun TouchpadArea(remoteStore: RemoteStore) {
                 .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(40.dp))
                 .pointerInput(Unit) {
                     detectDragGestures(
-                        onDragStart = { offset ->
-                            onTouchStart(offset.x, offset.y)
-                        },
+                        onDragStart = { },
                         onDrag = { change, dragAmount ->
                             val dx = dragAmount.x
                             val dy = dragAmount.y
@@ -270,9 +265,7 @@ fun TouchpadArea(remoteStore: RemoteStore) {
                                 if (dy > 0) remoteStore.send(RemoteCommand.DOWN) else remoteStore.send(RemoteCommand.UP)
                             }
                         },
-                        onDragEnd = {
-                            onTouchEnd()
-                        }
+                        onDragEnd = { }
                     )
                 }
                 .pointerInput(Unit) {
@@ -299,7 +292,6 @@ fun TouchpadArea(remoteStore: RemoteStore) {
                     )
                 }
         ) {
-            // Visual indicator for touchpad
             CenteredText("Touchpad", MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f))
         }
     }
@@ -312,7 +304,6 @@ fun BottomControls(remoteStore: RemoteStore) {
         horizontalArrangement = SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Left group: TV button, Play/Pause
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = spacedBy(20.dp)
@@ -329,7 +320,6 @@ fun BottomControls(remoteStore: RemoteStore) {
             )
         }
 
-        // Center: Back button (larger)
         CircleButton(
             icon = ArrowBack,
             contentDescription = stringResource(R.string.back),
@@ -338,7 +328,6 @@ fun BottomControls(remoteStore: RemoteStore) {
             iconSize = 36.dp
         )
 
-        // Right group: Volume rocker
         VolumeRocker(remoteStore = remoteStore)
     }
 }
@@ -388,7 +377,7 @@ fun VolumeRocker(remoteStore: RemoteStore) {
         Text(
             text = "VOL",
             fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.layout.height(8.dp))
@@ -442,13 +431,13 @@ fun TVPickerDialog(
                 Text(
                     text = stringResource(R.string.choose_tv),
                     fontSize = 24.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                     modifier = Modifier.padding(16.dp)
                 )
 
                 if (televisions.isEmpty()) {
                     if (state is RemoteStore.State.Searching) {
-                        androidx.compose.material3.CircularProgressIndicator(
+                        CircularProgressIndicator(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(16.dp)
@@ -473,13 +462,13 @@ fun TVPickerDialog(
                         )
                     }
                 } else {
-                    androidx.compose.foundation.lazy.LazyColumn(
+                    LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
                             .weight(1f)
                     ) {
                         items(televisions) { tv ->
-                            androidx.compose.material3.ListItem(
+                            ListItem(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(16.dp),
@@ -504,21 +493,14 @@ fun TVPickerDialog(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                     horizontalArrangement = SpaceBetween
                 ) {
-                    androidx.compose.material3.OutlinedButton(
+                    OutlinedButton(
                         onClick = onScan,
                         enabled = state !is RemoteStore.State.Searching
                     ) {
                         Text(text = stringResource(R.string.scan_again))
                     }
-
-                    // Manual IP entry could be added here
                 }
             }
         }
     }
-}
-
-@Composable
-fun RemoteTVPlusIcons() {
-    // Icons are imported directly from androidx.compose.material.icons.filled
 }

@@ -3,11 +3,11 @@ package com.shipitandrei.remotetvplus.viewmodel
 import android.app.Application
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.preferencesDataStore
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shipitandrei.remotetvplus.discovery.TVDiscovery
 import com.shipitandrei.remotetvplus.model.RemoteCommand
-import com.shipitandrei.remotetvplus.model.RemotePreferences
 import com.shipitandrei.remotetvplus.model.SamsungTV
 import com.shipitandrei.remotetvplus.network.SamsungTVClient
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +23,10 @@ class RemoteStore(
 ) : ViewModel() {
 
     private val dataStore = application.preferencesDataStore("remotetvplus_prefs")
+
+    private val SAVED_TV_HOST = stringPreferencesKey("savedTvHost")
+    private val SAVED_TV_NAME = stringPreferencesKey("savedTvName")
+    private val SAVED_TV_TOKEN = stringPreferencesKey("savedTvToken")
 
     sealed interface State {
         data class Idle() : State
@@ -82,7 +86,6 @@ class RemoteStore(
         }
 
         samsungTVClient.onMessage = { message ->
-            // Handle incoming messages if needed
         }
     }
 
@@ -90,9 +93,9 @@ class RemoteStore(
         viewModelScope.launch {
             val prefs = dataStore.data.firstOrNull()
             prefs?.let {
-                val host = it[RemotePreferences.SAVED_TV_HOST]
-                val name = it[RemotePreferences.SAVED_TV_NAME]
-                val token = it[RemotePreferences.SAVED_TV_TOKEN]
+                val host = it[SAVED_TV_HOST]
+                val name = it[SAVED_TV_NAME]
+                val token = it[SAVED_TV_TOKEN]
                 if (host != null && name != null) {
                     val tv = SamsungTV(id = host, name = name, host = host)
                     _savedTelevision.value = tv
@@ -105,9 +108,9 @@ class RemoteStore(
     private fun saveTelevision(tv: SamsungTV, token: String?) {
         viewModelScope.launch {
             dataStore.edit {
-                it[RemotePreferences.SAVED_TV_HOST] = tv.host
-                it[RemotePreferences.SAVED_TV_NAME] = tv.name
-                token?.let { it[RemotePreferences.SAVED_TV_TOKEN] = it }
+                it[SAVED_TV_HOST] = tv.host
+                it[SAVED_TV_NAME] = tv.name
+                token?.let { it[SAVED_TV_TOKEN] = it }
             }
         }
     }
@@ -115,9 +118,9 @@ class RemoteStore(
     private fun clearSavedTelevision() {
         viewModelScope.launch {
             dataStore.edit {
-                it[RemotePreferences.SAVED_TV_HOST] = null
-                it[RemotePreferences.SAVED_TV_NAME] = null
-                it[RemotePreferences.SAVED_TV_TOKEN] = null
+                it[SAVED_TV_HOST] = null
+                it[SAVED_TV_NAME] = null
+                it[SAVED_TV_TOKEN] = null
             }
         }
     }
@@ -140,7 +143,7 @@ class RemoteStore(
     private suspend fun getTokenForHost(host: String): String? {
         return try {
             dataStore.data.firstOrNull()?.let { prefs ->
-                prefs[RemotePreferences.SAVED_TV_TOKEN]
+                prefs[SAVED_TV_TOKEN]
             }
         } catch (e: Exception) {
             null
@@ -151,7 +154,6 @@ class RemoteStore(
         reconnectJob?.cancel()
         _state.value = State.Connecting(tv)
         val token = if (tv.host == _savedTelevision.value?.host) {
-            // Get token synchronously via coroutine
             getTokenForHost(tv.host)
         } else {
             null

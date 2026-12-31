@@ -1,6 +1,7 @@
 package com.shipitandrei.remotetvplus.network
 
 import android.content.Context
+import android.util.Base64
 import com.shipitandrei.remotetvplus.model.RemoteCommand
 import com.shipitandrei.remotetvplus.model.SamsungTV
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +17,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
 import java.net.URL
+import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import javax.net.ssl.SSLContext
@@ -44,7 +46,6 @@ class SamsungTVClient(
     }
 
     private fun createOkHttpClient(): OkHttpClient {
-        // Trust all certificates for Samsung TV's self-signed cert on port 8002
         val trustAllManager = object : X509TrustManager {
             override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?) {}
             override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?) {}
@@ -74,7 +75,7 @@ class SamsungTVClient(
 
     private fun buildWebSocketUrl(tv: SamsungTV, token: String?): URL {
         val baseUrl = "wss://${tv.host}:8002/api/v2/channels/samsung.remote.control"
-        val nameParam = "Samsung Remote".toByteArray().encodeToBase64()
+        val nameParam = "Samsung Remote".toByteArray(StandardCharsets.UTF_8).encodeToBase64()
         val urlString = if (token != null && token.isNotBlank()) {
             "$baseUrl?name=$nameParam&token=$token"
         } else {
@@ -134,7 +135,7 @@ class SamsungTVClient(
     }
 
     fun sendText(text: String) {
-        val encoded = text.toByteArray().encodeToBase64()
+        val encoded = text.toByteArray(StandardCharsets.UTF_8).encodeToBase64()
         val message = """{
             "method": "ms.remote.control",
             "params": {
@@ -180,7 +181,6 @@ class SamsungTVClient(
         override fun onOpen(webSocket: WebSocket, response: okhttp3.Response) {
             scope.launch {
                 onStateChange(ConnectionState.WaitingForApproval(currentTV!!))
-                // Flush pending commands
                 for (msg in pendingCommands) {
                     webSocket.send(msg)
                 }
@@ -231,7 +231,6 @@ class SamsungTVClient(
                     }
                 }
             } catch (e: Exception) {
-                // Ignore parse errors
             }
         }
 

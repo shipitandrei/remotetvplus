@@ -2,11 +2,11 @@ package com.shipitandrei.remotetvplus.discovery
 
 import android.content.Context
 import android.net.wifi.WifiManager
-import android.os.Build
 import com.shipitandrei.remotetvplus.model.SamsungTV
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -29,6 +29,7 @@ import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 import java.security.cert.X509Certificate
 import java.security.SecureRandom
+import kotlin.math.min
 
 class TVDiscovery(
     private val context: Context,
@@ -48,7 +49,6 @@ class TVDiscovery(
 
                 val allHosts = (bonjourHosts + ssdpHosts + subnetHosts).distinct()
 
-                // Probe each host in batches
                 val batchSize = 12
                 for (i in 0 until allHosts.size step batchSize) {
                     if (isClosedForSend) break
@@ -74,9 +74,6 @@ class TVDiscovery(
     }
 
     private fun discoverBonjour(timeoutMs: Long): List<String> {
-        // Android's NsdManager for Bonjour/mDNS discovery
-        // This is a simplified version - full implementation would use NsdManager
-        // For now, return empty list as Bonjour requires more setup
         return emptyList()
     }
 
@@ -104,7 +101,6 @@ class TVDiscovery(
                 ssdpPort
             )
 
-            // Send twice as in iOS version
             repeat(2) {
                 socket.send(packet)
                 Thread.sleep(100)
@@ -136,12 +132,10 @@ class TVDiscovery(
                 } catch (e: java.net.SocketTimeoutException) {
                     break
                 } catch (e: Exception) {
-                    // Ignore other exceptions
                 }
             }
             socket.close()
         } catch (e: Exception) {
-            // Ignore
         }
         return hosts.toList()
     }
@@ -153,7 +147,7 @@ class TVDiscovery(
         val prefix = parts.take(3).joinToString(".")
 
         val hosts = mutableList<String>()
-        val semaphore = Semaphore(12) // Max 12 concurrent
+        val semaphore = Semaphore(12)
 
         for (hostNum in 1..254) {
             scope.launch {
@@ -168,7 +162,6 @@ class TVDiscovery(
                 }
             }
         }
-        // Wait for all to complete (simplified)
         Thread.sleep(3000)
         return hosts
     }
@@ -195,7 +188,6 @@ class TVDiscovery(
                             }
                         }
                     } catch (e: Exception) {
-                        // Ignore
                     }
                 }
             }
@@ -203,7 +195,6 @@ class TVDiscovery(
     }
 
     private fun probeHost(host: String): Boolean {
-        // Quick TCP check on port 8001
         try {
             val socket = java.net.Socket()
             socket.connect(InetSocketAddress(host, 8001), 250)
@@ -230,7 +221,6 @@ class TVDiscovery(
                 }
             }
         } catch (e: SocketException) {
-            // Ignore
         }
         return null
     }

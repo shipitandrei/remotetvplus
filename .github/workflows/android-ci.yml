@@ -35,7 +35,7 @@ jobs:
         run: chmod +x ./android/gradlew
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug
+        run: ./gradlew :app:assembleDebug -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=512m"
         working-directory: ./android
 
       - name: Upload Debug APK

@@ -15,7 +15,6 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 
 class RemoteStore(
     application: Application,
@@ -138,10 +137,21 @@ class RemoteStore(
         }
     }
 
-    fun connect(to tv: SamsungTV) {
+    private suspend fun getTokenForHost(host: String): String? {
+        return try {
+            dataStore.data.firstOrNull()?.let { prefs ->
+                prefs[RemotePreferences.SAVED_TV_TOKEN]
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun connect(tv: SamsungTV) {
         reconnectJob?.cancel()
         _state.value = State.Connecting(tv)
         val token = if (tv.host == _savedTelevision.value?.host) {
+            // Get token synchronously via coroutine
             getTokenForHost(tv.host)
         } else {
             null
@@ -149,19 +159,11 @@ class RemoteStore(
         samsungTVClient.connect(tv, token)
     }
 
-    private suspend fun getTokenForHost(host: String): String? {
-        return try {
-            dataStore.data.firstOrNull()?.getString(RemotePreferences.SAVED_TV_TOKEN)
-        } catch (e: Exception) {
-            null
-        }
-    }
-
     fun connectToSavedTelevisionIfPossible() {
         viewModelScope.launch {
             val saved = _savedTelevision.value
             if (_selectedTelevision.value == null && saved != null) {
-                connect(to = saved)
+                connect(saved)
             } else if (_selectedTelevision.value == null) {
                 search()
             }
@@ -186,7 +188,7 @@ class RemoteStore(
             samsungTVClient.sendCommand(command, action)
         } else if (_selectedTelevision.value != null) {
             viewModelScope.launch {
-                connect(to = _selectedTelevision.value!!)
+                connect(_selectedTelevision.value!!)
             }
         }
     }
@@ -237,9 +239,9 @@ class RemoteStore(
         viewModelScope.launch {
             val tv = _selectedTelevision.value
             if (tv != null && _state.value !is State.Connected && reconnectJob == null) {
-                reconnectJob = kotlinx.coroutines.launch {
+                reconnectJob = launch {
                     kotlinx.coroutines.delay(350)
-                    connect(to = tv)
+                    connect(tv)
                     reconnectJob = null
                 }
             }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background_dark">#FF000000</color>
+    <color name="surface_dark">#FF1A1A1A</color>
+    <color name="surface_variant">#FF2A2A2A</color>
+    <color name="primary_white">#FFFFFFFF</color>
+    <color name="primary_white_68">#ADFFFFFF</color>
+    <color name="primary_white_56">#8FFFFFFF</color>
+    <color name="primary_white_35">#59FFFFFF</color>
+    <color name="primary_white_15">#26FFFFFF</color>
+    <color name="primary_white_08">#14FFFFFF</color>
+    <color name="trackpad_gray">#FF1B1B1D</color>
+    <color name="accent_blue">#FF007AFF</color>
+</resources>

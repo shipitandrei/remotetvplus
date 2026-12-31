@@ -1,0 +1,27 @@
+<resources>
+    <string name="app_name">RemoteTV+</string>
+    <string name="choose_tv">Choose a TV</string>
+    <string name="scan_again">Scan Again</string>
+    <string name="manual_ip_hint">TV address (e.g. 192.168.1.50)</string>
+    <string name="connect">Connect</string>
+    <string name="connecting">Connecting…</string>
+    <string name="waiting_approval">Approve on TV…</string>
+    <string name="no_tvs_found">No TVs found</string>
+    <string name="searching_tvs">Looking for TVs nearby</string>
+    <string name="power">Power</string>
+    <string name="mute">Mute</string>
+    <string name="volume_up">Volume Up</string>
+    <string name="volume_down">Volume Down</string>
+    <string name="back">Back</string>
+    <string name="home">Home</string>
+    <string name="play_pause">Play/Pause</string>
+    <string name="up">Up</string>
+    <string name="down">Down</string>
+    <string name="left">Left</string>
+    <string name="right">Right</string>
+    <string name="select">Select</string>
+    <string name="connected_to">Connected to %s</string>
+    <string name="disconnected">Disconnected</string>
+    <string name="searching">Searching…</string>
+    <string name="tap_to_connect">Tap to connect</string>
+</resources>

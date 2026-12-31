@@ -39,7 +39,7 @@ class TVDiscovery(
     private val okHttpClient = createOkHttpClient()
     private var multicastLock: WifiManager.MulticastLock? = null
 
-    fun discover(timeoutMs: Long = 5000): ReceiveChannel<SamsungTV> = Channel<SamsungTV>(Channel.UNLIMITED).apply { channel ->
+    fun discover(timeoutMs: Long = 5000): ReceiveChannel<SamsungTV> = Channel<SamsungTV>(Channel.UNLIMITED).also { channel ->
         scope.launch {
             acquireMulticastLock()
             try {

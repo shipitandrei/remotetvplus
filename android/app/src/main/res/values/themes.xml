@@ -1,33 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.RemoteTVPlus" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/primary_white</item>
-        <item name="colorPrimaryContainer">@color/surface_dark</item>
-        <item name="colorSecondary">@color/primary_white</item>
-        <item name="colorSecondaryContainer">@color/surface_variant</item>
-        <item name="colorTertiary">@color/accent_blue</item>
-        <item name="colorTertiaryContainer">#0056CC</item>
-        <item name="colorError">#FF6B6B</item>
-        <item name="colorErrorContainer">#8B0000</item>
-        <item name="colorBackground">@color/background_dark</item>
-        <item name="colorSurface">@color/surface_dark</item>
-        <item name="colorSurfaceVariant">@color/surface_variant</item>
-        <item name="colorOnPrimary">@color/background_dark</item>
-        <item name="colorOnPrimaryContainer">@color/primary_white</item>
-        <item name="colorOnSecondary">@color/background_dark</item>
-        <item name="colorOnSecondaryContainer">@color/primary_white</item>
-        <item name="colorOnTertiary">@color/primary_white</item>
-        <item name="colorOnTertiaryContainer">@color/primary_white</item>
-        <item name="colorOnError">@color/background_dark</item>
-        <item name="colorOnErrorContainer">@color/primary_white</item>
-        <item name="colorOnBackground">@color/primary_white</item>
-        <item name="colorOnSurface">@color/primary_white</item>
-        <item name="colorOnSurfaceVariant">@color/primary_white_68</item>
-        <item name="colorOutline">@color/primary_white_56</item>
-        <item name="colorOutlineVariant">@color/primary_white_15</item>
+    <style name="Theme.RemoteTVPlus" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background_dark</item>
         <item name="android:statusBarColor">@color/background_dark</item>
         <item name="android:navigationBarColor">@color/background_dark</item>
+        <item name="android:colorBackground">@color/background_dark</item>
+        <item name="android:colorPrimary">@color/primary_white</item>
+        <item name="android:colorPrimaryDark">@color/surface_dark</item>
+        <item name="android:colorAccent">@color/accent_blue</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">false</item>
         <item name="android:forceDarkAllowed">false</item>
     </style>
 </resources>
